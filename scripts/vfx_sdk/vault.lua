@@ -14,16 +14,53 @@ local SIG_SIZE = 32
 local FLAG_ENCRYPTED = 0x0001
 
 local function defaultJsonDecode(text)
-	if rawget(_G, "cjson") and type(cjson.decode) == "function" then
+	-- UrhoX 的引擎全局（cjson/cache/File 等）经 _ENV 代理暴露，rawget(_G, ...) 可能取不到
+	if cjson and type(cjson.decode) == "function" then
 		return cjson.decode(text)
 	end
 	error("no JSON decoder available; pass opts.jsonDecode")
 end
 
--- 读取文件抽象：支持 UrhoX File（优先）或标准 Lua io.open（供离线测试）
+-- 读取文件抽象：优先 UrhoX 资源缓存 cache:GetFile（随包/下载资源），再尝试存档 File，最后标准 Lua io.open（供离线测试）
 local function openReader(path)
-	local FileCtor = rawget(_G, "File")
-	local FILE_READ_MODE = rawget(_G, "FILE_READ")
+	-- 1) UrhoX 资源文件：随包/下载的 .vfxp 需通过 cache:GetFile 读取（File() 仅解析到存档目录）
+	local cacheObj = cache
+	if cacheObj == nil then cacheObj = rawget(_G, "cache") end
+	if cacheObj and cacheObj.GetFile then
+		local cf = cacheObj:GetFile(path)
+		if not (cf and cf:IsOpen()) then
+			-- 资源位于 asset_dirs 条目根下（如 ../packs 下的 sample_5.vfxp）时按文件名再试一次
+			local base = path:match("([^/]+)$")
+			if base and base ~= path then
+				cf = cacheObj:GetFile(base)
+			end
+		end
+		if cf and cf:IsOpen() then
+			return {
+				size = function() return cf:GetSize() end,
+				readRange = function(offset, length)
+					cf:Seek(offset)
+					local buf = cf:Read(length)
+					if not buf then return nil end
+					if type(buf) == "string" then return buf end
+					-- VectorBuffer -> string fallback
+					local bytes = {}
+					buf:Seek(0)
+					for i = 1, length do
+						bytes[i] = string.char(buf:ReadUByte())
+					end
+					return table.concat(bytes)
+				end,
+				close = function() cf:Close() end,
+			}
+		end
+	end
+
+	-- 2) UrhoX 存档目录 File
+	local FileCtor = File
+	if FileCtor == nil then FileCtor = rawget(_G, "File") end
+	local FILE_READ_MODE = FILE_READ
+	if FILE_READ_MODE == nil then FILE_READ_MODE = rawget(_G, "FILE_READ") end
 	if FileCtor and FILE_READ_MODE then
 		local f = FileCtor(path, FILE_READ_MODE)
 		if f and f:IsOpen() then
@@ -47,6 +84,7 @@ local function openReader(path)
 		end
 	end
 
+	-- 3) 离线测试：标准 Lua io.open
 	if io and io.open then
 		local f = io.open(path, "rb")
 		if f then
@@ -237,24 +275,51 @@ function Vault:loadTexture(id)
 	local bytes, err = self:readAssetBytes("atlas", id)
 	if not bytes then return nil, err end
 
-	local VectorBufferCtor = rawget(_G, "VectorBuffer")
-	local ImageCtor = rawget(_G, "Image")
-	local Texture2DCtor = rawget(_G, "Texture2D")
+	local VectorBufferCtor = VectorBuffer
+	if VectorBufferCtor == nil then VectorBufferCtor = rawget(_G, "VectorBuffer") end
+	local ImageCtor = Image
+	if ImageCtor == nil then ImageCtor = rawget(_G, "Image") end
+	local Texture2DCtor = Texture2D
+	if Texture2DCtor == nil then Texture2DCtor = rawget(_G, "Texture2D") end
 	if not (VectorBufferCtor and ImageCtor and Texture2DCtor) then
 		return nil, Errors.make(Errors.SHADER_INIT_FAILED, "UrhoX memory texture APIs unavailable")
 	end
 
+	-- UrhoX(tolua++) 的 Image:Load 形参类型检查只认 "Deserializer"，而 VectorBuffer 的绑定未登记
+	-- 「VectorBuffer : Deserializer」继承链；用 tolua.cast 转成 Deserializer 后即可正常解码。
+	local toluaLib = tolua
+	local castFn = type(toluaLib) == "table" and toluaLib.cast or nil
+
+	-- VectorBuffer:SetData 仅接受 Deserializer，这里按小端 4 字节打包写入（末尾不足 4 字节用 WriteUByte 补齐）
 	local vb = VectorBufferCtor()
-	vb:SetData(bytes)
+	local n = #bytes
+	local i = 1
+	while i + 3 <= n do
+		local a, b, c, d = string.byte(bytes, i, i + 3)
+		vb:WriteUInt(a + b * 256 + c * 65536 + d * 16777216)
+		i = i + 4
+	end
+	while i <= n do
+		vb:WriteUByte(string.byte(bytes, i))
+		i = i + 1
+	end
 	vb:Seek(0)
 
+	local src = vb
+	if castFn then
+		local okCast, casted = pcall(castFn, vb, "Deserializer")
+		if okCast and casted then src = casted end
+	end
+
 	local img = ImageCtor()
-	local okImg = img:Load(vb)
-	if not okImg then
+	local okL, resL = pcall(function() return img:Load(src) end)
+	if not (okL and resL == true) then
 		return nil, Errors.make(Errors.CORRUPT_PACK, "failed to decode PNG from memory for id " .. tostring(id))
 	end
 
 	local tex = Texture2DCtor()
+	-- 图集 PNG 为 sRGB 编码，SurfaceShader 的 atlas_tex 声明了 source_color，纹理需标记 sRGB
+	if tex.SetSRGB then tex:SetSRGB(true) end
 	tex:SetData(img, true)
 	return tex, "vault:" .. tostring(self.packId) .. ":" .. tostring(id)
 end

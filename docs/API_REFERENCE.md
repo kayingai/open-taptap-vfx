@@ -2,6 +2,8 @@
 
 公共入口：`local VfxSDK = require "scripts.vfx_sdk.init"`
 
+> **UrhoX / TapTap Maker 接入前置**：`.vfxp` 是自定义数据文件，引擎不会自动加载；调用 `VfxSDK.init()` 前必须先让 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 成功（Maker 工程还需把包镜像到 `assets/packs/sample_5.vfxp` 以参与打包），`init` 成功后再 `VfxSDK.spawn`。推荐 init 后立即 `VfxSDK.preload({ id })` 预热图集，避免首次播放同步解密/解码造成卡顿。
+
 ## 一、生命周期与查询
 
 | 方法 | 说明 | 返回值 |
@@ -24,7 +26,7 @@
 | --- | --- |
 | `VfxSDK.spawn(id, opts)` | 在指定 `scene` 或 `parent` 节点生成特效实例，返回 `inst, err` |
 | `VfxSDK.createStage(opts)` | 创建可选独立 3D 预览舞台（`stageTop`, `stageBottom`, `backdrop`, `attachViewport`） |
-| `VfxSDK.preload(ids)` | 预加载指定编号纹理至 LRU 缓存 |
+| `VfxSDK.preload(ids)` | 预加载指定编号纹理至 LRU 缓存（推荐 `init` 成功后调用） |
 | `VfxSDK.unload(id)` | 卸载引用计数为 0 的指定纹理 |
 
 `inst` 实例方法：

@@ -21,7 +21,12 @@
 4. **支持按单特效接入**：如果用户指令只要求引入某个编号（如 `741`），仍需安装共享运行时（`scripts/vfx_sdk/` + `packs/sample_5.vfxp` + `assets/shaders/blgl/`），然后仅在业务代码中 `VfxSDK.spawn(<ID>, ...)` 调用该编号即可。
 5. **参数修改走白名单**：只用 `VfxSDK.modify(id, patch, opts)` 或 `fx:setParam(key, value)` 修改表现参数（`speed`/`scale`/`gain`/`saturation`/`hue`/`tint`/`additive`/`loop`/`blendFrames`/`mirror`/`sway`）。禁止尝试修改 `id`/`atlas`/`columns`/`rows`/`frames`/`duration`。
 6. **每帧驱动与清理**：主循环每帧必须调用 `VfxSDK.update(dt)`；退出时必须调用 `VfxSDK.shutdown()`。
-7. **商业密钥区分**：本仓库内置的示例密钥仅用于本地评估 `packs/sample_5.vfxp`，**严禁用于正式商业包**；正式商业项目必须通过 `keyProvider` 回调从授权服务端动态获取密钥。
+7. **UrhoX 资源包前置（TapTap Maker 必读）**：
+   - `.vfxp` 是自定义数据文件，引擎不会自动加载：启动时必须先 `cache:DownloadResource("packs/sample_5.vfxp", callback)`，在回调 `success == true` 后再调用 `VfxSDK.init()`；`VfxSDK.spawn` 只能在 init 成功之后调用。
+   - TapTap Maker 只打包 `assets/` 与 `scripts/`：拷贝 `packs/sample_5.vfxp` 后必须同时镜像到 `<target>/assets/packs/sample_5.vfxp`（构建后资源路径仍是 `packs/sample_5.vfxp`）；不要修改 `.project/settings.json` 的 `build.asset_dirs`（只允许 `["../assets","../scripts"]`）。
+   - 不要用 `File()` 读取随包 `packs/sample_5.vfxp`（`File()` 只解析存档目录，会得到 `ASSET_NOT_FOUND`）。
+   - 建议 `init` 成功后立即 `VfxSDK.preload({ <要用的ID> })`，在启动阶段完成图集解密/解码，避免首次 `spawn` 卡顿。
+8. **商业密钥区分**：本仓库内置的示例密钥仅用于本地评估 `packs/sample_5.vfxp`，**严禁用于正式商业包**；正式商业项目必须通过 `keyProvider` 回调从授权服务端动态获取密钥。
 
 ## 推荐阅读顺序
 1. [docs/AGENT_INSTALL_GUIDE.md](docs/AGENT_INSTALL_GUIDE.md) — 逐步安装、全量/单特效接线与验收清单

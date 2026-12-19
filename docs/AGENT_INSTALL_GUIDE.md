@@ -10,10 +10,13 @@
 
 | 源路径（本仓库） | 目标路径 | 说明 |
 | --- | --- | --- |
-| `scripts/vfx_sdk/*.lua` | `<TARGET>/scripts/vfx_sdk/` | SDK 核心运行时 |
+| `scripts/vfx_sdk/*.lua` | `<TARGET>/scripts/vfx_sdk/` | SDK 核心运行时（请使用本仓库最新版本，已含 UrhoX 兼容修复） |
 | `packs/sample_5.vfxp` | `<TARGET>/packs/sample_5.vfxp` | 加密示例特效包 |
+| `packs/sample_5.vfxp` | `<TARGET>/assets/packs/sample_5.vfxp` | **TapTap Maker 必加**：Maker 只打包 `assets/` 与 `scripts/`，需镜像一份到 `assets/packs/`；构建后资源路径仍为 `packs/sample_5.vfxp` |
 | `assets/shaders/blgl/*.shader` | `<TARGET>/assets/shaders/blgl/` | Flipbook 与背景着色器 |
-| `license.json`（可选） | `<TARGET>/license.json` | 启用严格授权校验时使用 |
+| `license.json`（可选） | `<TARGET>/assets/license.json` | 启用严格授权校验时使用；随包资源需通过 `cache:GetFile("license.json")` 读取（`File()` 仅解析存档目录） |
+
+> **TapTap Maker 构建注意**：`.project/settings.json` 的 `build.asset_dirs` 只允许 `["../assets","../scripts"]`，不要为了放 `packs/` 去改它；把 `sample_5.vfxp` 镜像到 `assets/packs/sample_5.vfxp` 即可随包发布（或按工程现有资源目录规则放到等价位置）。另外 `.vfxp` 是自定义数据文件，引擎不会自动加载，必须先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 成功后再 `VfxSDK.init()`（见 Step 3）。
 
 > **不要拷贝** `docs/`（含 `docs/previews/` 预览图）、`examples/`、`manifests/`、`README.md` 到 `<TARGET>` 的游戏运行目录中。
 
@@ -32,9 +35,9 @@
 
 ---
 
-## Step 3：初始化 SDK
+## Step 3：初始化 SDK（UrhoX 须先下载 `.vfxp`）
 
-在目标工程启动逻辑（如 `Start()` 或 `bootstrap.lua`）中调用一次 `VfxSDK.init()`：
+`.vfxp` 属于自定义数据文件，UrhoX **不会**自动加载，也不会进入 DWP 预加载；在目标工程启动逻辑（如 `Start()` 或 `bootstrap.lua`）中必须先通过 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 下载/就绪，成功后再调用一次 `VfxSDK.init()`。`init` 完成之前不要调用 `VfxSDK.spawn`（可用 `VfxSDK.isInitialized()` 或自己的 ready 标记兜底）：
 
 ```lua
 local VfxSDK = require "scripts.vfx_sdk.init"
@@ -42,29 +45,56 @@ local VfxSDK = require "scripts.vfx_sdk.init"
 -- 仅限本示例包 sample_5.vfxp 的公开评估密钥（正式商业包请改为 keyProvider 在线获取）
 local SAMPLE_MASTER_KEY  = "53616d706c654f6e6c795666785061636b4b65793230323644656d6f30303031"
 local SAMPLE_SIGNING_KEY = "53616d706c654f6e6c794c69635369676e4b65793230323644656d6f30303032"
+local PACK_PATH = "packs/sample_5.vfxp"
+
+local vfxReady = false
 
 local function loadJsonFile(path)
-    local f = File(path, FILE_READ)
+    -- 随包资源用 cache:GetFile 读取；File(path, FILE_READ) 只解析存档目录
+    local f = cache:GetFile(path)
     if not f or not f:IsOpen() then return nil end
     local text = f:ReadString()
     f:Close()
     return cjson.decode(text)
 end
 
-local ok, err = VfxSDK.init({
-    packs = { "packs/sample_5.vfxp" },
-    masterKey = SAMPLE_MASTER_KEY,
-    license = loadJsonFile("license.json"),     -- 可选：严格商业校验时传入
-    signingKey = SAMPLE_SIGNING_KEY,            -- 可选：校验 license HMAC-SHA256
-    appId = "com.example.urhox-game",           -- 须与 license.json 内 appId 一致
-    strict = false,                             -- 商业上线建议设为 true
-    strictVerify = true,                        -- 解密后校验每个资源块 SHA-256
-    maxCachedTextures = 8,                      -- LRU 纹理缓存上限
-})
-if not ok then
-    print("[vfx_sdk] init failed:", err and err.code, err and err.message)
-    return
+local function initSdk()
+    local ok, err = VfxSDK.init({
+        packs = { PACK_PATH },
+        masterKey = SAMPLE_MASTER_KEY,
+        license = loadJsonFile("license.json"),   -- 可选：严格商业校验时传入（随包时放 assets/license.json）
+        signingKey = SAMPLE_SIGNING_KEY,          -- 可选：校验 license HMAC-SHA256
+        appId = "com.example.urhox-game",         -- 须与 license.json 内 appId 一致
+        strict = false,                           -- 商业上线建议设为 true
+        strictVerify = true,                      -- 解密后校验每个资源块 SHA-256
+        maxCachedTextures = 8,                    -- LRU 纹理缓存上限
+    })
+    if not ok then
+        print("[vfx_sdk] init failed:", err and err.code, err and err.message)
+        return false
+    end
+    -- 推荐：启动时预热要用的图集（如 #4786 为 2560×2560 PNG），避免首次 spawn 同步解密/解码造成卡顿
+    VfxSDK.preload({ 4786 })
+    vfxReady = true
+    return true
 end
+
+local function startSdk()
+    if cache and cache.DownloadResource then
+        local called = pcall(cache.DownloadResource, cache, PACK_PATH, function(success, errMsg)
+            if not success then
+                print("[vfx_sdk] pack download failed:", errMsg, "(trying direct init)")
+            end
+            initSdk()
+        end)
+        if not called then initSdk() end
+    else
+        initSdk()
+    end
+end
+
+startSdk()
+-- 之后在业务触发处：if vfxReady and VfxSDK.isInitialized() then VfxSDK.spawn(...) end
 ```
 
 ---
@@ -91,6 +121,8 @@ local fx, err = VfxSDK.spawn(741, {
     },
 })
 ```
+
+> **摆位提示**：`baseSize` 对应的 Flipbook 平面居中于 `position`。挂到角色节点做受击特效时（如 #4786 垂直雷柱 `position = Vector3(0, 1.2, 0)`），如果直接放在角色身体中心，细长的雷柱会被角色模型遮挡；给目标单独建一个稳定挂点并略向镜头方向偏移（例如 z − 0.55），或调整 `position` 偏移即可完整看到光束。
 
 ### 方式 B：独立预览舞台（Demo / 选单 / 展示页）
 
@@ -144,7 +176,9 @@ end
 
 ## Step 7：验收清单（Agent 完成接入后逐项自检）
 
-- [ ] `scripts/vfx_sdk/`、`packs/sample_5.vfxp`、`assets/shaders/blgl/` 三处文件均已到位。
+- [ ] `scripts/vfx_sdk/`、`packs/sample_5.vfxp`、`assets/shaders/blgl/` 三处文件均已到位；TapTap Maker 工程已把包镜像到 `assets/packs/sample_5.vfxp`（`build.asset_dirs` 保持默认）。
+- [ ] 启动时已先 `cache:DownloadResource("packs/sample_5.vfxp", cb)`，并在回调成功（或降级直连）后才调用 `VfxSDK.init()`；`VfxSDK.spawn` 仅在 init 成功后调用。
+- [ ] （推荐）init 成功后已调用 `VfxSDK.preload({ <目标ID> })` 预热图集。
 - [ ] `VfxSDK.init()` 返回 `true, nil`，`VfxSDK.count()` 等于 `5`。
 - [ ] `VfxSDK.getMeta(4786)` 返回有效元数据；调用未包含的编号（如 `99999`）返回 `INVALID_ID`。
 - [ ] 调用 `VfxSDK.modify(4786, { atlas = "bad.png" })` 被拒绝并返回 `PARAM_FORBIDDEN`。
@@ -153,10 +187,12 @@ end
 
 ## 常见问题
 
-| 错误码 | 含义 | 排查方向 |
+| 错误码 / 现象 | 含义 | 排查方向 |
 | --- | --- | --- |
-| `ASSET_NOT_FOUND` | 找不到 `.vfxp` 包 | 检查 `packs/sample_5.vfxp` 路径是否在资源搜索目录内 |
+| `ASSET_NOT_FOUND` | 找不到 `.vfxp` 包 | ① Maker 工程需把包镜像到 `assets/packs/sample_5.vfxp` 参与打包；② `.vfxp` 属自定义数据文件，须先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 成功后再 `init`；③ 不要用 `File()` 读取随包资源（仅解析存档目录） |
 | `CORRUPT_PACK` | 包签名/哈希失败或密钥错误 | 检查 `masterKey` 是否匹配，或文件是否损坏 |
 | `AUTH_APP_MISMATCH` | `appId` 与授权文件不符 | 将 `init({ appId = ... })` 与 `license.json` 对齐 |
 | `AUTH_ID_DENIED` | 请求的特效编号不在授权白名单 | 仅使用 `manifests/effects_sample_5.json` 中的 5 个 ID |
 | `SHADER_INIT_FAILED` | 着色器加载失败 | 确认 `assets/shaders/blgl/*.shader` 已正确拷贝 |
+| `argument #2 is 'VectorBuffer'; 'Deserializer' expected` / `SurfaceShader sampler 'atlas_tex' ... not marked sRGB` | 使用了旧版 `scripts/vfx_sdk/vault.lua` | 更新为仓库最新 `scripts/vfx_sdk/vault.lua`（已内置 UrhoX `_ENV` 全局代理读取、`tolua.cast(VectorBuffer, "Deserializer")` 桥接与 `Texture2D:SetSRGB(true)` 修复） |
+| 首次 `spawn` 卡顿约数秒 | 2560×2560 图集首次在内存中解密/解码 | `init` 成功后调用 `VfxSDK.preload({ <目标ID> })` 在启动阶段预热 |

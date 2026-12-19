@@ -14,6 +14,8 @@
 ## 一键引入到 TapTap Maker 项目（复制给 AI Agent）
 
 > 点击下方代码块右上角的 **复制按钮**，直接粘贴给正在操作你 TapTap Maker 项目的 AI Agent 即可完成安装与接入。
+>
+> **TapTap Maker 提示**：Maker 构建只打包 `assets/` 与 `scripts/`（`build.asset_dirs` 须保持 `["../assets","../scripts"]`）。安装时需把 `packs/sample_5.vfxp` 镜像到 `assets/packs/sample_5.vfxp`，并在 `VfxSDK.init()` 前先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 等包就绪；详见 `docs/AGENT_INSTALL_GUIDE.md` Step 1 / Step 3。
 
 ```text
 请帮我把开源 VFX 示例库 https://github.com/kayingai/open-taptap-vfx 接入到当前 TapTap Maker / UrhoX 项目中：
