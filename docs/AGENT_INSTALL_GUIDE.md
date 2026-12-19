@@ -15,7 +15,9 @@
 | `assets/shaders/blgl/*.shader` | `<TARGET>/assets/shaders/blgl/` | Flipbook 与背景着色器 |
 | `license.json`（可选） | `<TARGET>/license.json` | 启用严格授权校验时使用 |
 
-> **不要拷贝** `docs/`、`examples/`、`manifests/`、`README.md` 到 `<TARGET>` 的游戏运行目录中。
+> **不要拷贝** `docs/`（含 `docs/previews/` 预览图）、`examples/`、`manifests/`、`README.md` 到 `<TARGET>` 的游戏运行目录中。
+
+> **若用户只要求单独引入某个特效（如 `#741`）**：仍需完成 Step 1 的共享运行时拷贝（因为 5 个示例特效共用同一个 `packs/sample_5.vfxp`），随后在 Step 4 中仅调用目标编号的 `VfxSDK.spawn(<ID>, ...)` 即可。若目标工程已安装过 `SuperVfxSDK`，跳过 Step 1 直接进入 Step 4 接线。
 
 ---
 
