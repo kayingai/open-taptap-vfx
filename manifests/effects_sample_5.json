@@ -1,0 +1,110 @@
+{
+  "sdkName": "SuperVfxSDK",
+  "sdkVersion": "1.0.0",
+  "packFile": "packs/sample_5.vfxp",
+  "packId": 9001,
+  "effectCount": 5,
+  "licenseMode": "SAMPLE_EVALUATION_ONLY",
+  "effects": [
+    {
+      "id": 741,
+      "title": "圣盾弹射",
+      "short": "Paladin’s Ricochet",
+      "category": "天罚圣光",
+      "element": "光",
+      "kind": "圣光",
+      "desc": "掷出的圣盾留下金色轨迹，在敌我之间弹射。",
+      "duration": 1.6755,
+      "frames": 64,
+      "columns": 8,
+      "rows": 8,
+      "defaultLoop": false,
+      "accent": "#ffc52b",
+      "colors": [
+        "#dc7317",
+        "#ffc52b",
+        "#fffff1"
+      ]
+    },
+    {
+      "id": 341,
+      "title": "雪雾爆裂",
+      "short": "Snow Burst",
+      "category": "潮汐水舞",
+      "element": "冰",
+      "kind": "命中",
+      "desc": "撞击掀起雪雾与冰晶爆裂。",
+      "duration": 1.4035,
+      "frames": 64,
+      "columns": 8,
+      "rows": 8,
+      "defaultLoop": false,
+      "accent": "#e8f7ff",
+      "colors": [
+        "#9dbac9",
+        "#e8f7ff",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": 4613,
+      "title": "裂空双陨",
+      "short": "Split heavens",
+      "category": "烈焰陨星",
+      "element": "火",
+      "kind": "陨星",
+      "desc": "两发重击同时命中远方两点。",
+      "duration": 9.75,
+      "frames": 64,
+      "columns": 8,
+      "rows": 8,
+      "defaultLoop": false,
+      "accent": "#9ef4ff",
+      "colors": [
+        "#4952d0",
+        "#9ef4ff",
+        "#fbf8ff"
+      ]
+    },
+    {
+      "id": 4786,
+      "title": "垂直雷柱",
+      "short": "Vertical lightning",
+      "category": "雷霆电光",
+      "element": "雷",
+      "kind": "雷电",
+      "desc": "一道连续垂直电弧贯穿两极，落点炸开电火花。",
+      "duration": 2.4,
+      "frames": 64,
+      "columns": 8,
+      "rows": 8,
+      "defaultLoop": true,
+      "accent": "#31d5ff",
+      "colors": [
+        "#074e97",
+        "#31d5ff",
+        "#eaffff"
+      ]
+    },
+    {
+      "id": 141,
+      "title": "炼金毒雾",
+      "short": "Alchemy Fumes",
+      "category": "秘术法阵",
+      "element": "毒",
+      "kind": "毒瘴",
+      "desc": "裂纹烧瓶泄出炼金毒雾。",
+      "duration": 5.102,
+      "frames": 64,
+      "columns": 8,
+      "rows": 8,
+      "defaultLoop": true,
+      "accent": "#abf90d",
+      "colors": [
+        "#588a08",
+        "#abf90d",
+        "#fcff8c"
+      ]
+    }
+  ]
+}
