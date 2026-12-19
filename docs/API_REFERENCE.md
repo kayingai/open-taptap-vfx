@@ -66,7 +66,7 @@
 
 > **禁止修改的结构字段**：`id`、`atlas`、`thumb`、`columns`、`rows`、`frames`、`duration`（调用会返回 `PARAM_FORBIDDEN`）。
 
-> **可见性建议**：默认 `additive = false`、`gain = 1`、`scale = 1` 是中性基线；细长特效（如 `#4786` 垂直雷柱）在 3D 场景中可先用 `{ additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }` 提亮放大（可在 `spawn.params` 或 `VfxSDK.modify` 中传入），不要叠加过亮的手绘光柱盖住翻转书主体。
+> **可见性建议**：默认 `additive = false`、`gain = 1`、`scale = 1` 是中性基线（`packs/sample_5.vfxp` 已为 `#4786` 固化 `additive = true, gain = 3.2, saturation = 1.2`）；细长特效在 3D 场景中可配合 `scale = 2.0` 放大（全屏 `Stage` 保持 `scale = 1.0`），不要叠加过亮的手绘光柱盖住序列帧主体。
 
 ## 四、错误码（`VfxSDK.Errors`）
 

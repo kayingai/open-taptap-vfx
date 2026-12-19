@@ -44,12 +44,11 @@ local function startDemo()
 		scene = stage_.scene,
 		baseSize = baseSize,
 		position = basePos,
-		-- 细长雷柱用默认 mix + gain=1 会偏淡；叠加发光并提亮放大后更清晰（均为白名单参数）
+		-- #4786 已在 sample_5.vfxp 中固化 additive=true / gain=3.2 / saturation=1.2；
+		-- 独立全屏 Stage 已自动铺满视口（103%–106%），scale 保持 1.0 避免上下裁切；
+		-- 嵌入 3D 业务场景（如 baseSize=2.5）时可按需传 scale = 2.0 放大。
 		params = {
-			additive = true,
-			gain = 3.2,
-			scale = 2.0,
-			saturation = 1.2,
+			scale = 1.0,
 		},
 	})
 end

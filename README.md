@@ -135,7 +135,8 @@ open-taptap-vfx/
 
 ## 可见性调参提示
 
-- SDK 默认参数较中性（`additive = false`、`gain = 1`、`scale = 1`）。细长雷电类特效（如 `#4786` 垂直雷柱）在 3D 场景中若显得太淡，推荐在 `spawn` 的 `params` 或 `VfxSDK.modify(4786, {...}, { applyToActive = true })` 中使用 `{ additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }` 提亮放大；并避免叠加自绘高亮实心光柱导致过曝遮住 SDK 翻转书本体。
+- `#4786`（垂直雷柱）已在 `packs/sample_5.vfxp` 中固化提亮默认参数（`additive = true`、`gain = 3.2`、`saturation = 1.2`），开箱即可清晰显示；嵌入 3D 业务场景时（如 `baseSize = 2.5`）可再按需传 `scale = 2.0` 放大，独立全屏 `Stage` 保持 `scale = 1.0` 即可避免上下裁切。
+- 其他特效若在 3D 场景中显得偏淡，推荐通过 `spawn.params` 或 `VfxSDK.modify(id, { additive = true, gain = ..., saturation = ... }, { applyToActive = true })` 调整；并避免叠加自绘高亮实心光柱导致过曝遮住 SDK 序列帧本体。
 
 ## 商业化与完整特效库说明
 
