@@ -20,6 +20,7 @@
    禁止编造其他编号。
 4. **支持按单特效接入**：如果用户指令只要求引入某个编号（如 `741`），仍需安装共享运行时（`scripts/vfx_sdk/` + `packs/sample_5.vfxp` + `assets/shaders/blgl/`），然后仅在业务代码中 `VfxSDK.spawn(<ID>, ...)` 调用该编号即可。
 5. **参数修改走白名单**：只用 `VfxSDK.modify(id, patch, opts)` 或 `fx:setParam(key, value)` 修改表现参数（`speed`/`scale`/`gain`/`saturation`/`hue`/`tint`/`additive`/`loop`/`blendFrames`/`mirror`/`sway`）。禁止尝试修改 `id`/`atlas`/`columns`/`rows`/`frames`/`duration`。
+   - 细长闪电类（如 `#4786` 垂直雷柱）默认 `mix` + `gain=1`/`scale=1` 在 3D 场景里可能很淡：优先用白名单参数 `additive = true`、`gain ≈ 3.2`、`scale ≈ 2.0`、`saturation ≈ 1.2` 提亮放大；不要叠加自绘高亮实心光柱（会过曝盖住 SDK 主体）。
 6. **每帧驱动与清理**：主循环每帧必须调用 `VfxSDK.update(dt)`；退出时必须调用 `VfxSDK.shutdown()`。
 7. **UrhoX 资源包前置（TapTap Maker 必读）**：
    - `.vfxp` 是自定义数据文件，引擎不会自动加载：启动时必须先 `cache:DownloadResource("packs/sample_5.vfxp", callback)`，在回调 `success == true` 后再调用 `VfxSDK.init()`；`VfxSDK.spawn` 只能在 init 成功之后调用。

@@ -158,6 +158,36 @@ local ok, resOrErr = VfxSDK.modify(4786, {
 
 ---
 
+## 表现参数与可见性建议（重要）
+
+SDK 默认参数是中性基线：`additive = false`（alpha 混合）、`gain = 1`、`scale = 1`。对于细长或透明度高的特效——尤其是 **#4786 垂直雷柱**（2560×2560 图集每格 320px，闪电本体只占中央约 2% 宽度）——在 `baseSize = 2.5` 时屏幕上可能只剩 2–3px 的细线，放在暗场或带网格/背景光柱的 3D 场景里几乎看不出来。
+
+推荐把 SDK 特效本身作为最亮主体来提亮放大（全部是白名单参数）：
+
+```lua
+-- 方式 A：仅影响这一次实例
+local inst = VfxSDK.spawn(4786, {
+    parent = targetNode,
+    position = Vector3(0, 1.2, 0),
+    baseSize = 2.5,
+    loop = true,
+    params = {
+        additive = true,   -- 叠加发光，比默认 alpha 混合醒目得多
+        gain = 3.2,        -- 3.2–3.6 在暗场配合 bloom 较合适（上限 6）
+        scale = 2.0,       -- 放大翻转书平面（有效高度约 5m）
+        saturation = 1.2,
+    },
+})
+
+-- 方式 B：运行中统一调整所有 #4786
+VfxSDK.modify(4786, { additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }, { applyToActive = true })
+```
+
+- **不要用自绘的高亮实心光柱 / 大面积白闪去“加强”翻转书雷柱**：叠加后会过曝成一团白柱，反而把 SDK 闪电本体盖住（实测如此）。地面法阵、电环、电光、点闪光、震屏等辅助效果保持克制即可，最亮的元素应是 SDK 翻转书本体。
+- 挂到角色身上时，挂点略向镜头方向前移（例如 z − 0.55），避免翻转书平面被角色身体遮挡（见 Step 4 摆位提示）。
+
+---
+
 ## Step 6：接通主循环与退出清理
 
 ```lua
@@ -196,3 +226,4 @@ end
 | `SHADER_INIT_FAILED` | 着色器加载失败 | 确认 `assets/shaders/blgl/*.shader` 已正确拷贝 |
 | `argument #2 is 'VectorBuffer'; 'Deserializer' expected` / `SurfaceShader sampler 'atlas_tex' ... not marked sRGB` | 使用了旧版 `scripts/vfx_sdk/vault.lua` | 更新为仓库最新 `scripts/vfx_sdk/vault.lua`（已内置 UrhoX `_ENV` 全局代理读取、`tolua.cast(VectorBuffer, "Deserializer")` 桥接与 `Texture2D:SetSRGB(true)` 修复） |
 | 首次 `spawn` 卡顿约数秒 | 2560×2560 图集首次在内存中解密/解码 | `init` 成功后调用 `VfxSDK.preload({ <目标ID> })` 在启动阶段预热 |
+| 雷柱类特效太淡、几乎看不见 | 默认中性参数（mix / gain 1 / scale 1）+ 细长翻转书在场景中占比太小 | 用白名单参数提亮放大：`additive = true`、`gain` 3.2–3.6、`scale` 1.8–2.0、`saturation` 1.2；避免叠加自绘高亮实心光柱导致过曝盖住主体 |

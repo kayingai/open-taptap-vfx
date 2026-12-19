@@ -66,6 +66,8 @@
 
 > **禁止修改的结构字段**：`id`、`atlas`、`thumb`、`columns`、`rows`、`frames`、`duration`（调用会返回 `PARAM_FORBIDDEN`）。
 
+> **可见性建议**：默认 `additive = false`、`gain = 1`、`scale = 1` 是中性基线；细长特效（如 `#4786` 垂直雷柱）在 3D 场景中可先用 `{ additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }` 提亮放大（可在 `spawn.params` 或 `VfxSDK.modify` 中传入），不要叠加过亮的手绘光柱盖住翻转书主体。
+
 ## 四、错误码（`VfxSDK.Errors`）
 
 `NOT_INITIALIZED`、`INVALID_ARG`、`INVALID_ID`、`PARAM_FORBIDDEN`、`PARAM_INVALID`、`AUTH_REQUIRED`、`AUTH_EXPIRED`、`AUTH_APP_MISMATCH`、`AUTH_ID_DENIED`、`AUTH_SIGNATURE_INVALID`、`ASSET_NOT_FOUND`、`SHADER_INIT_FAILED`、`PACK_UNSUPPORTED`、`CORRUPT_PACK`

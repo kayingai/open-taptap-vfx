@@ -44,6 +44,13 @@ local function startDemo()
 		scene = stage_.scene,
 		baseSize = baseSize,
 		position = basePos,
+		-- 细长雷柱用默认 mix + gain=1 会偏淡；叠加发光并提亮放大后更清晰（均为白名单参数）
+		params = {
+			additive = true,
+			gain = 3.2,
+			scale = 2.0,
+			saturation = 1.2,
+		},
 	})
 end
 

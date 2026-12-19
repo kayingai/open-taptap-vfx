@@ -90,7 +90,7 @@
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「垂直雷柱」（ID: 4786，循环 2.40s）单独接入到当前 TapTap Maker / UrhoX 项目：
 1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
 2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 4786 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(4786, { parent = targetNode, position = Vector3(0, 1.2, 0), baseSize = 2.5, loop = true }) 播放「垂直雷柱」（不需要时调用 inst:destroy()）。
+3. 在合适的触发位置调用 VfxSDK.spawn(4786, { parent = targetNode, position = Vector3(0, 1.2, 0), baseSize = 2.5, loop = true, params = { additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 } }) 播放「垂直雷柱」（细长雷柱需叠加发光并提亮放大才清晰；不需要时调用 inst:destroy()）。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(4786, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
 
@@ -132,6 +132,10 @@ open-taptap-vfx/
     API_REFERENCE.md               # API 签名、参数白名单与错误码
     previews/                      # README 专用 5 张特效缩略预览图（勿拷入游戏工程）
 ```
+
+## 可见性调参提示
+
+- SDK 默认参数较中性（`additive = false`、`gain = 1`、`scale = 1`）。细长雷电类特效（如 `#4786` 垂直雷柱）在 3D 场景中若显得太淡，推荐在 `spawn` 的 `params` 或 `VfxSDK.modify(4786, {...}, { applyToActive = true })` 中使用 `{ additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }` 提亮放大；并避免叠加自绘高亮实心光柱导致过曝遮住 SDK 翻转书本体。
 
 ## 商业化与完整特效库说明
 
