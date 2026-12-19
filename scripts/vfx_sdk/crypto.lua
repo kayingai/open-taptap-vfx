@@ -12,7 +12,7 @@ local concat = table.concat
 local format = string.format
 
 local MOD = 4294967296
-local bitlib = rawget(_G, "bit32") or rawget(_G, "bit")
+local bitlib = bit32 or bit or rawget(_G, "bit32") or rawget(_G, "bit")
 
 -- 预计算 4-bit 查找表（避免依赖位运算符语法）
 local AND_NIB = {}
@@ -65,7 +65,7 @@ end
 local band, bxor, bnot, rshift, lshift, ror
 -- Lua 5.3/5.4 原生位运算快速路径（通过 load 编译，Lua 5.1/LuaJIT 不会报语法错误）
 local nativeBitOk, nativeOps = pcall(function()
-	local loader = rawget(_G, "loadstring") or load
+	local loader = loadstring or load or rawget(_G, "loadstring") or rawget(_G, "load")
 	if not loader then return nil end
 	local fn = loader([[
 		return {

@@ -23,10 +23,10 @@
 2. 阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，严格按步骤安装。
 3. 仅拷贝运行时必需文件到当前项目：
    - scripts/vfx_sdk/ -> 当前项目 scripts/vfx_sdk/
-   - packs/sample_5.vfxp -> 当前项目 packs/sample_5.vfxp
+   - packs/sample_5.vfxp -> 当前项目 assets/packs/sample_5.vfxp（TapTap Maker 只打包 assets/ 与 scripts/，切勿修改 build.asset_dirs）
    - assets/shaders/blgl/*.shader -> 当前项目 assets/shaders/blgl/
    （不要拷贝 docs/、examples/、manifests/、README.md 或预览图）
-4. 按 docs/AGENT_INSTALL_GUIDE.md 接入 VfxSDK.init()、主循环 VfxSDK.update(dt) 和退出 VfxSDK.shutdown()，使用 packs/sample_5.vfxp 的示例评估密钥初始化并验证 VfxSDK.count() == 5。
+4. 按 docs/AGENT_INSTALL_GUIDE.md 接线：启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，回调成功后再用示例评估密钥调用 VfxSDK.init() 并 VfxSDK.preload({ 741 })；主循环每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()；验证 VfxSDK.count() == 5。
 5. 列出你修改/新增的文件清单，以及一个调用 VfxSDK.spawn(741, ...) 的播放示例位置。
 ```
 
@@ -52,8 +52,8 @@
 
 ```text
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「圣盾弹射」（ID: 741，单次 1.68s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、packs/sample_5.vfxp 和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时完成 VfxSDK.init()，每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
+1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
+2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 741 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
 3. 在合适的触发位置调用 VfxSDK.spawn(741, { parent = targetNode, position = Vector3(0, 1.0, 0), baseSize = 2.0, loop = false, autoDestroy = true }) 播放「圣盾弹射」。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(741, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
@@ -64,8 +64,8 @@
 
 ```text
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「雪雾爆裂」（ID: 341，单次 1.40s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、packs/sample_5.vfxp 和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时完成 VfxSDK.init()，每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
+1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
+2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 341 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
 3. 在合适的触发位置调用 VfxSDK.spawn(341, { parent = targetNode, position = Vector3(0, 1.0, 0), baseSize = 2.0, loop = false, autoDestroy = true }) 播放「雪雾爆裂」。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(341, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
@@ -76,8 +76,8 @@
 
 ```text
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「裂空双陨」（ID: 4613，单次 9.75s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、packs/sample_5.vfxp 和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时完成 VfxSDK.init()，每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
+1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
+2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 4613 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
 3. 在合适的触发位置调用 VfxSDK.spawn(4613, { parent = targetNode, position = Vector3(0, 1.5, 0), baseSize = 3.0, loop = false, autoDestroy = true }) 播放「裂空双陨」。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(4613, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
@@ -88,8 +88,8 @@
 
 ```text
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「垂直雷柱」（ID: 4786，循环 2.40s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、packs/sample_5.vfxp 和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时完成 VfxSDK.init()，每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
+1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
+2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 4786 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
 3. 在合适的触发位置调用 VfxSDK.spawn(4786, { parent = targetNode, position = Vector3(0, 1.2, 0), baseSize = 2.5, loop = true }) 播放「垂直雷柱」（不需要时调用 inst:destroy()）。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(4786, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
@@ -100,8 +100,8 @@
 
 ```text
 请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「炼金毒雾」（ID: 141，循环 5.10s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、packs/sample_5.vfxp 和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时完成 VfxSDK.init()，每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
+1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
+2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 141 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
 3. 在合适的触发位置调用 VfxSDK.spawn(141, { parent = targetNode, position = Vector3(0, 0.5, 0), baseSize = 3.0, loop = true }) 播放「炼金毒雾」（不需要时调用 inst:destroy()）。
 4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(141, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
 ```
