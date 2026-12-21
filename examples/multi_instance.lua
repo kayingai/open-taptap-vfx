@@ -1,5 +1,6 @@
 -- examples/multi_instance.lua — 在已有 3D 游戏场景中并发挂载多个独立特效实例
 -- 相同 ID 的多个实例共享同一张缓存 Texture2D，材质与参数相互独立。
+-- 前置：已按 AGENT_INSTALL_GUIDE 安装 SDK/着色器/特效资源，并初始化 VfxSDK.init({ catalog = Catalog })。
 
 local VfxSDK = require "scripts.vfx_sdk.init"
 
@@ -33,7 +34,7 @@ local function spawnSkillBurst(gameScene, enemyNode)
 		params = { tint = "#80ffc2", speed = 0.8 },
 	})
 
-	-- 同时在另一处播放原色炼金毒雾（#141）—— 与上一个实例共享纹理，但颜色互不影响
+	-- 另一处播放原色炼金毒雾（#141）—— 与上一个实例共享纹理，但颜色互不影响
 	local fogFx2 = VfxSDK.spawn(141, {
 		scene = gameScene,
 		position = Vector3(-2.5, 0.0, 0),

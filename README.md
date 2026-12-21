@@ -1,144 +1,122 @@
 # open-taptap-vfx
 
-**SuperVfxSDK** 对外可分发示例包（面向 **TapTap Maker / UrhoX** 引擎与 **AI Agent** 一键接入）。
+**SuperVfxSDK 0.2.0** 对外分发包：面向 **TapTap Maker / UrhoX** 的明文 Flipbook 特效 SDK、运行时着色器、starter 示例与 **AI Agent 接入指南**。
 
-包含：
-- 封装好的独立 **Lua VFX SDK**（`scripts/vfx_sdk/`，零宿主业务依赖）
-- **5 个加密示例特效**（`packs/sample_5.vfxp`，仅 **2.44 MB**，无明文大图集）
-- 示例授权凭证（`license.json`，HMAC-SHA256 签名）
-- 3 个运行时着色器（`assets/shaders/blgl/`）
-- 面向 AI Agent 的安装指南、API 手册、预览图与可一键复制的引入指令
+> **0.2.0 变更**：移除 `.vfxp` 加密包、`masterKey`、`license.json` 与 HMAC 校验；特效以明文图集 + manifest 分发，下载授权统一由 Asset Server 的 Bearer Token 完成。旧版加密示例见 `v1.x` 标签/分支。
 
----
+## 包含内容
 
-## 一键引入到 TapTap Maker 项目（复制给 AI Agent）
+- **SDK**：`scripts/vfx_sdk/`（版本 `0.2.0`，公共入口 `require "scripts.vfx_sdk.init"`，纯明文 `catalog` 模式）
+- **运行时着色器**：`assets/shaders/blgl/`（`vfx_flipbook.shader`、`vfx_flipbook_add.shader`、`vfx_backdrop.shader`）
+- **明文 Starter**：`samples/`（5 个示例特效：`741` 圣盾弹射、`341` 雪雾爆裂、`4613` 裂空双陨、`4786` 垂直雷柱、`141` 炼金毒雾；含 `manifest.json`、`vfx_catalog.lua`、`textures/vfx/*.png|xml`、`thumbs/`）
+- **文档**：`AGENTS.md`（AI Agent 入口）、`docs/AGENT_INSTALL_GUIDE.md`、`docs/API_REFERENCE.md`
+- **示例代码**：`examples/basic_usage.lua`、`multi_instance.lua`、`modify_by_id.lua`
+- **预览图**：`docs/previews/preview_<id>.png`
 
-> 点击下方代码块右上角的 **复制按钮**，直接粘贴给正在操作你 TapTap Maker 项目的 AI Agent 即可完成安装与接入。
->
-> **TapTap Maker 提示**：Maker 构建只打包 `assets/` 与 `scripts/`（`build.asset_dirs` 须保持 `["../assets","../scripts"]`）。安装时需把 `packs/sample_5.vfxp` 镜像到 `assets/packs/sample_5.vfxp`，并在 `VfxSDK.init()` 前先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 等包就绪；详见 `docs/AGENT_INSTALL_GUIDE.md` Step 1 / Step 3。
+## 快速接入（明文 starter 自测）
 
-```text
-请帮我把开源 VFX 示例库 https://github.com/kayingai/open-taptap-vfx 接入到当前 TapTap Maker / UrhoX 项目中：
-1. 若本地尚未获取该仓库，先克隆到临时目录（不要污染当前项目目录）。
-2. 阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，严格按步骤安装。
-3. 仅拷贝运行时必需文件到当前项目：
-   - scripts/vfx_sdk/ -> 当前项目 scripts/vfx_sdk/
-   - packs/sample_5.vfxp -> 当前项目 assets/packs/sample_5.vfxp（TapTap Maker 只打包 assets/ 与 scripts/，切勿修改 build.asset_dirs）
-   - assets/shaders/blgl/*.shader -> 当前项目 assets/shaders/blgl/
-   （不要拷贝 docs/、examples/、manifests/、README.md 或预览图）
-4. 按 docs/AGENT_INSTALL_GUIDE.md 接线：启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，回调成功后再用示例评估密钥调用 VfxSDK.init() 并 VfxSDK.preload({ 741 })；主循环每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()；验证 VfxSDK.count() == 5。
-5. 列出你修改/新增的文件清单，以及一个调用 VfxSDK.spawn(741, ...) 的播放示例位置。
+把以下文件拷进 TapTap Maker / UrhoX 工程：
+
+| 源（本仓库） | 目标（工程） |
+| --- | --- |
+| `scripts/vfx_sdk/` | `scripts/vfx_sdk/` |
+| `assets/shaders/blgl/*.shader` | `assets/shaders/blgl/` |
+| `samples/textures/vfx/` | `assets/textures/vfx/` |
+| `samples/vfx_catalog.lua` | `scripts/data/vfx_catalog.lua` |
+
+```lua
+local VfxSDK = require "scripts.vfx_sdk.init"
+local Catalog = require "scripts.data.vfx_catalog"
+
+function Start()
+    local ok, err = VfxSDK.init({ catalog = Catalog, maxCachedTextures = 4 })
+    if not ok then print("[vfx] init failed:", err and err.code) return end
+    VfxSDK.preload({ 4786 })
+
+    local fx = VfxSDK.spawn(4786, {
+        parent = someNode,
+        position = Vector3(0, 1.2, 0),
+        baseSize = 2.5,
+        loop = true,
+    })
+end
+
+function HandleUpdate(eventType, eventData)
+    VfxSDK.update(eventData["TimeStep"]:GetFloat())
+end
+
+function Stop()
+    VfxSDK.shutdown()
+end
 ```
 
----
+## 从 Asset Server 获取完整特效库（Token + MCP）
 
-## 内置 5 个示例特效（含预览与单独引入指令）
+完整特效库不在本仓库内，由 **kaying-asset-server** 提供（目录与预览公开，不对外展示特效总数）。每个特效解压到工程 `assets/` 后得到 `textures/vfx/atlas_<id>.png/.xml`、`textures/vfx/thumbs/thumb_<id>.png` 与 `manifest.json`。
 
-> 说明：以下预览图仅用于 README 效果展示（位于 `docs/previews/`），实际运行时特效由加密包 `packs/sample_5.vfxp` 在内存中按需解密渲染。
+1. 向 Asset Server 管理员申请一个 Bearer Token（管理页 `/admin` 或 CLI `keys create`），配置到 MCP 客户端：
+   - **HTTP MCP（推荐，远程 Agent）**：`<ASSET_SERVER_URL>/mcp`，请求头 `Authorization: Bearer <token>`；可调用 `search_assets`/`get_asset`/`get_quota`，下载用同一 token 走 REST `GET /v1/assets/kayingvfx:<id>/download`
+   - **stdio MCP（与 Asset Server 同机或可访问其 SQLite/存储目录）**：`node dist/cli.js mcp`，环境变量 `ASSET_TOKEN=<token>`、`ASSET_SERVER_DB_PATH=<sqlite>`、`ASSET_SERVER_VFX_DIR=<vfx-dist>`（可选 `ASSET_DOWNLOAD_DIR=<目标目录>`）；提供本地解压的 `download_asset`
+2. 让 AI Agent 按 [`AGENTS.md`](./AGENTS.md) 与 [`docs/AGENT_INSTALL_GUIDE.md`](./docs/AGENT_INSTALL_GUIDE.md) 执行，典型调用：
+   - `search_assets(query="…", types=["vfx"])` → 查特效（`kayingvfx:<id>`）
+   - `get_asset(id="kayingvfx:741")` → 查看元数据、预览与 `entitlement`
+   - stdio MCP：`download_asset(id="kayingvfx:741", dest_dir="…")` → 下载 zip 并解压；HTTP/REST：`curl -H "Authorization: Bearer $TOKEN" -o vfx_741.zip <BASE>/v1/assets/kayingvfx%3A741/download` 后解压
+3. 合并所需的 `effects` 生成 `scripts/data/vfx_catalog.lua`（或运行时用 `VfxSDK.CatalogLoader.fromJson(manifestJson)` 转成 catalog）。
 
-| 预览 | 中文名 | 编号 | 分类 | 元素 | 时长 | 帧数 | 默认循环 |
-| :---: | --- | ---: | --- | --- | ---: | ---: | :---: |
-| <img src="docs/previews/preview_741.png" width="88" alt="圣盾弹射" /> | **圣盾弹射** | `741` | 天罚圣光 | 光 | 1.68s | 64 | 否 |
-| <img src="docs/previews/preview_341.png" width="88" alt="雪雾爆裂" /> | **雪雾爆裂** | `341` | 潮汐水舞 | 冰 | 1.40s | 64 | 否 |
-| <img src="docs/previews/preview_4613.png" width="88" alt="裂空双陨" /> | **裂空双陨** | `4613` | 烈焰陨星 | 火 | 9.75s | 64 | 否 |
-| <img src="docs/previews/preview_4786.png" width="88" alt="垂直雷柱" /> | **垂直雷柱** | `4786` | 雷霆电光 | 雷 | 2.40s | 64 | 是 |
-| <img src="docs/previews/preview_141.png" width="88" alt="炼金毒雾" /> | **炼金毒雾** | `141` | 秘术法阵 | 毒 | 5.10s | 64 | 是 |
+> **计数说明**：同一 Token + 同一特效在 24 小时滚动窗口内只计一次额度；窗口内重复下载不扣额度。预览图 `/vfx/previews/thumb_<id>.png` 公开，无需 Token。Token 错误/额度耗尽分别返回 `401/403 QUOTA_EXCEEDED/410 TOKEN_EXPIRED|TOKEN_REVOKED`。
 
-### 单独引入某个特效（点击复制给 AI Agent）
-
-#### 1. 圣盾弹射（`#741` · 天罚圣光 / 光 / 单次 1.68s）
-
-![圣盾弹射 #741](docs/previews/preview_741.png)
+## 一键复制给 AI Agent（由 Agent 通过 Asset Server MCP 接入）
 
 ```text
-请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「圣盾弹射」（ID: 741，单次 1.68s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 741 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(741, { parent = targetNode, position = Vector3(0, 1.0, 0), baseSize = 2.0, loop = false, autoDestroy = true }) 播放「圣盾弹射」。
-4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(741, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
+请把 SuperVfxSDK 0.2.0 明文特效接入当前 TapTap Maker / UrhoX 项目：
+1. 读取仓库 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，严格按步骤执行。
+2. 通过已配置的 Asset Server MCP（token 已配置在 ASSET_TOKEN 或 MCP 请求头）：
+   - search_assets(types=["vfx"], query="目标特效名") 找到 kayingvfx:<id>
+   - get_asset(id) 确认元数据与 entitlement
+   - download_asset(id, dest_dir="<项目根>") 下载并解压到 assets/
+3. 仅拷贝运行时文件：scripts/vfx_sdk/ -> scripts/vfx_sdk/；assets/shaders/blgl/*.shader -> assets/shaders/blgl/；
+   下载的特效资源解压到 assets/（保持 textures/vfx/ 目录结构）。
+4. 生成/更新 scripts/data/vfx_catalog.lua（catalog 字段与 samples/vfx_catalog.lua 一致），不要把 docs/、examples/ 拷进游戏。
+5. 在启动逻辑 VfxSDK.init({ catalog = Catalog }) 初始化（可选 preload），每帧 VfxSDK.update(dt)，退出 VfxSDK.shutdown()；
+   触发处调用 VfxSDK.spawn(<id>, { parent = targetNode, position = Vector3(0,1,0), baseSize = 2.0 })。
+6. 完成后列出修改文件、初始化与 spawn 位置，并说明 token 额度/错误处理（401/403/410）。
 ```
 
-#### 2. 雪雾爆裂（`#341` · 潮汐水舞 / 冰 / 单次 1.40s）
+## Starter 5 个示例
 
-![雪雾爆裂 #341](docs/previews/preview_341.png)
-
-```text
-请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「雪雾爆裂」（ID: 341，单次 1.40s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 341 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(341, { parent = targetNode, position = Vector3(0, 1.0, 0), baseSize = 2.0, loop = false, autoDestroy = true }) 播放「雪雾爆裂」。
-4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(341, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
-```
-
-#### 3. 裂空双陨（`#4613` · 烈焰陨星 / 火 / 单次 9.75s）
-
-![裂空双陨 #4613](docs/previews/preview_4613.png)
-
-```text
-请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「裂空双陨」（ID: 4613，单次 9.75s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 4613 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(4613, { parent = targetNode, position = Vector3(0, 1.5, 0), baseSize = 3.0, loop = false, autoDestroy = true }) 播放「裂空双陨」。
-4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(4613, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
-```
-
-#### 4. 垂直雷柱（`#4786` · 雷霆电光 / 雷 / 循环 2.40s）
-
-![垂直雷柱 #4786](docs/previews/preview_4786.png)
-
-```text
-请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「垂直雷柱」（ID: 4786，循环 2.40s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 4786 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(4786, { parent = targetNode, position = Vector3(0, 1.2, 0), baseSize = 2.5, loop = true, params = { additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 } }) 播放「垂直雷柱」（细长雷柱需叠加发光并提亮放大才清晰；不需要时调用 inst:destroy()）。
-4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(4786, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
-```
-
-#### 5. 炼金毒雾（`#141` · 秘术法阵 / 毒 / 循环 5.10s）
-
-![炼金毒雾 #141](docs/previews/preview_141.png)
-
-```text
-请帮我将 https://github.com/kayingai/open-taptap-vfx 中的示例特效「炼金毒雾」（ID: 141，循环 5.10s）单独接入到当前 TapTap Maker / UrhoX 项目：
-1. 若项目尚未安装 SuperVfxSDK，先阅读该仓库的 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，仅拷贝 scripts/vfx_sdk/、assets/packs/sample_5.vfxp（TapTap Maker 需放 assets/packs/ 下参与打包，切勿改 build.asset_dirs）和 assets/shaders/blgl/*.shader（不要拷贝 docs/、examples/、manifests/）。
-2. 确保启动时先 cache:DownloadResource("packs/sample_5.vfxp", cb)，成功后再 VfxSDK.init() 并 VfxSDK.preload({ 141 })；每帧调用 VfxSDK.update(dt)，退出调用 VfxSDK.shutdown()。
-3. 在合适的触发位置调用 VfxSDK.spawn(141, { parent = targetNode, position = Vector3(0, 0.5, 0), baseSize = 3.0, loop = true }) 播放「炼金毒雾」（不需要时调用 inst:destroy()）。
-4. 完成后告诉我接入文件路径以及后续如何通过 VfxSDK.modify(141, { speed = ..., gain = ..., tint = ... }, { applyToActive = true }) 调整效果。
-```
-
----
+| 预览 | 名称 | 编号 | 分类 | 元素 | 时长 | 默认循环 |
+| --- | --- | ---: | --- | --- | ---: | :---: |
+| <img src="docs/previews/preview_741.png" width="88" alt="圣盾弹射" /> | 圣盾弹射 | `741` | 天罚圣光 | 光 | 1.68s | 否 |
+| <img src="docs/previews/preview_341.png" width="88" alt="雪雾爆裂" /> | 雪雾爆裂 | `341` | 潮汐水舞 | 冰 | 1.40s | 否 |
+| <img src="docs/previews/preview_4613.png" width="88" alt="裂空双陨" /> | 裂空双陨 | `4613` | 烈焰陨星 | 火 | 9.75s | 否 |
+| <img src="docs/previews/preview_4786.png" width="88" alt="垂直雷柱" /> | 垂直雷柱 | `4786` | 雷霆电光 | 雷 | 2.40s | 是 |
+| <img src="docs/previews/preview_141.png" width="88" alt="炼金毒雾" /> | 炼金毒雾 | `141` | 秘术法阵 | 毒 | 5.10s | 是 |
 
 ## 目录结构
 
 ```text
 open-taptap-vfx/
-  AGENTS.md                        # AI Agent 入口指令
-  README.md                        # 项目说明 + 预览 + 一键复制指令
-  license.json                     # 示例授权凭证（仅限评估 5 个示例 ID）
-  scripts/
-    vfx_sdk/                       # SuperVfxSDK 运行时（唯一需要合入工程 scripts/ 的目录）
-  assets/
-    shaders/blgl/                  # 3 个运行时 Flipbook / 背景着色器
-  packs/
-    sample_5.vfxp                  # 加密示例特效包（5 个特效 + 内嵌签名索引）
-  manifests/
-    effects_sample_5.json          # 5 个示例特效的机器可读元数据
-  examples/
-    basic_usage.lua                # 最小接入：独立舞台播放单个特效
-    multi_instance.lua             # 游戏嵌入：同场景多实例共享纹理播放
-    modify_by_id.lua               # 编号改参：运行时修改、导出/导入与错误处理
+  AGENTS.md                      # AI Agent 使用指令（v2）
+  README.md
+  scripts/vfx_sdk/               # SuperVfxSDK 0.2.0（明文 catalog）
+    init.lua                     # 唯一公共入口
+    catalog_loader.lua           # manifest JSON/table -> catalog
+    registry.lua / params.lua / cache.lua / instance.lua / stage.lua / shader_provider.lua / errors.lua / version.lua
+  assets/shaders/blgl/           # 3 个运行时着色器
+  samples/
+    manifest.json                # vfx-manifest/v1（5 个 starter）
+    vfx_catalog.lua              # 可直接 require 的 catalog 表
+    textures/vfx/atlas_*.png|xml
+    textures/vfx/thumbs/thumb_*.png
   docs/
-    AGENT_INSTALL_GUIDE.md         # AI Agent 逐步安装与验收手册
-    API_REFERENCE.md               # API 签名、参数白名单与错误码
-    previews/                      # README 专用 5 张特效缩略预览图（勿拷入游戏工程）
+    AGENT_INSTALL_GUIDE.md
+    API_REFERENCE.md
+    previews/
+  examples/
+    basic_usage.lua / multi_instance.lua / modify_by_id.lua
 ```
 
-## 可见性调参提示
+## 版本与支持
 
-- `#4786`（垂直雷柱）已在 `packs/sample_5.vfxp` 中固化提亮默认参数（`additive = true`、`gain = 3.2`、`saturation = 1.2`），开箱即可清晰显示；嵌入 3D 业务场景时（如 `baseSize = 2.5`）可再按需传 `scale = 2.0` 放大，独立全屏 `Stage` 保持 `scale = 1.0` 即可避免上下裁切。
-- 其他特效若在 3D 场景中显得偏淡，推荐通过 `spawn.params` 或 `VfxSDK.modify(id, { additive = true, gain = ..., saturation = ... }, { applyToActive = true })` 调整；并避免叠加自绘高亮实心光柱导致过曝遮住 SDK 序列帧本体。
-
-## 商业化与完整特效库说明
-
-- 本示例包中的 `packs/sample_5.vfxp` 与示例密钥**仅用于评估与联调测试**。
-- 如需获取完整 **124+ 特效**、按 SKU 定制的加密 `.vfxp` 资源包、正式 `license.json`、在线租约密钥服务或 **L2 原生 C++ 解密插件**，请联系发行方获取商业授权。
+- 版本 `0.2.0`，目录协议 `vfx-manifest/v1`；`1.x`（加密 `.vfxp`）分支冻结，不再更新。
+- 更多特效、商业授权与 Token 签发请联系发行方 / Asset Server 管理员。

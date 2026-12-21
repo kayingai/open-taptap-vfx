@@ -1,108 +1,44 @@
--- scripts/vfx_sdk/init.lua — Super VFX SDK 对外门面（唯一公共入口）
+-- scripts/vfx_sdk/init.lua — SuperVfxSDK 2.x 对外门面（唯一公共入口，明文 catalog 模式）
 -- 依赖隔离：scripts/vfx_sdk/* 禁止 require 宿主项目的 scripts/data、scripts/systems、scripts/ui。
 
 local Version = require "scripts.vfx_sdk.version"
 local Errors = require "scripts.vfx_sdk.errors"
 local Params = require "scripts.vfx_sdk.params"
-local License = require "scripts.vfx_sdk.license"
 local Registry = require "scripts.vfx_sdk.registry"
 local Cache = require "scripts.vfx_sdk.cache"
 local ShaderProvider = require "scripts.vfx_sdk.shader_provider"
 local Instance = require "scripts.vfx_sdk.instance"
 local Stage = require "scripts.vfx_sdk.stage"
-local Vault = require "scripts.vfx_sdk.vault"
+local CatalogLoader = require "scripts.vfx_sdk.catalog_loader"
 
 local VfxSDK = {}
 
 VfxSDK.Version = Version
 VfxSDK.Errors = Errors
 VfxSDK.TINTS = Params.TINTS
+VfxSDK.CatalogLoader = CatalogLoader
 
 local initialized_ = false
 local activeInstances_ = {}
-local vaults_ = {}
-local vaultById_ = {}
-
-local function closeVaults()
-	for _, v in ipairs(vaults_) do
-		pcall(function() v:close() end)
-	end
-	vaults_ = {}
-	vaultById_ = {}
-end
-
-local function vaultTextureLoader(meta)
-	local v = meta and vaultById_[meta.id]
-	if not v then
-		return nil, nil
-	end
-	local tex, key = v:loadTexture(meta.id)
-	return tex, key
-end
 
 -- 初始化 SDK
 -- opts: {
---   catalog = table (明文目录模式，仅内部开发/Showcase 使用),
---   packs = table (商业加密 .vfxp 资源包路径列表),
---   masterKey = string|nil (二进制或 64 位 hex 解密密钥),
---   keyProvider = function(packPath, licenseInfo) -> masterKey (Mode C 在线租约密钥回调),
---   license = table|nil,
---   signingKey = string|nil (License HMAC-SHA256 校验密钥),
---   appId = string|nil,
---   strict = boolean|nil,
---   strictVerify = boolean|nil,
---   jsonDecode = function|nil,
+--   catalog = table (明文目录，字段见 docs/API_REFERENCE.md),
 --   maxCachedTextures = number|nil,
 --   shaders = table|nil,
 --   textureLoader = function(meta) -> Texture2D, key,
 -- }
+-- 注意：0.2.0 起不再支持加密 .vfxp / masterKey / license / keyProvider。
 function VfxSDK.init(opts)
 	opts = opts or {}
-	closeVaults()
-
-	local okLic, errLic = License.configure({
-		license = opts.license,
-		signingKey = opts.signingKey,
-		appId = opts.appId,
-		now = opts.now,
-		strict = opts.strict,
-	})
-	if not okLic then
-		return false, errLic
+	if opts.packs ~= nil or opts.masterKey ~= nil or opts.keyProvider ~= nil or opts.license ~= nil then
+		return false, Errors.make(Errors.INVALID_ARG, "encrypted packs were removed in SuperVfxSDK 0.2.0; pass opts.catalog instead")
 	end
 
 	ShaderProvider.configure(opts.shaders)
 	Registry.clear()
 
-	local loader = opts.textureLoader
-	if type(opts.packs) == "table" and #opts.packs > 0 then
-		local licInfo = License.getInfo()
-		for _, packPath in ipairs(opts.packs) do
-			local key = opts.masterKey
-			if not key and type(opts.keyProvider) == "function" then
-				key = opts.keyProvider(packPath, licInfo)
-			end
-			local v, vErr = Vault.open({
-				path = packPath,
-				masterKey = key,
-				jsonDecode = opts.jsonDecode,
-				strictVerify = opts.strictVerify,
-			})
-			if not v then
-				closeVaults()
-				return false, vErr
-			end
-			vaults_[#vaults_ + 1] = v
-			local entries = v:getCatalogEntries()
-			Registry.registerCatalog(entries)
-			for _, e in ipairs(entries) do
-				vaultById_[e.id] = v
-			end
-		end
-		if not loader then
-			loader = vaultTextureLoader
-		end
-	elseif opts.catalog then
+	if opts.catalog then
 		local okCat, errCat = Registry.registerCatalog(opts.catalog)
 		if not okCat then
 			return false, errCat
@@ -111,7 +47,7 @@ function VfxSDK.init(opts)
 
 	Cache.configure({
 		maxCachedTextures = opts.maxCachedTextures,
-		loader = loader,
+		loader = opts.textureLoader,
 	})
 
 	initialized_ = true
@@ -147,10 +83,6 @@ end
 
 function VfxSDK.getIndexById(id)
 	return Registry.getIndexById(id)
-end
-
-function VfxSDK.getLicenseInfo()
-	return License.getInfo()
 end
 
 function VfxSDK.getCacheStats()
@@ -277,42 +209,10 @@ function VfxSDK.destroyAll()
 	end
 end
 
-function VfxSDK.getVaultInfo()
-	local out = {}
-	for i, v in ipairs(vaults_) do
-		out[i] = {
-			path = v.path,
-			packId = v.packId,
-			entryCount = v.entryCount,
-			buyerHash = v.buyerHash,
-			licenseId = v.licenseId,
-		}
-	end
-	return out
-end
-
-function VfxSDK.readAssetBytes(kind, idOrName)
-	if not initialized_ then
-		return nil, Errors.make(Errors.NOT_INITIALIZED)
-	end
-	if kind == "atlas" or kind == "thumb" then
-		local okAuth, authErr = License.canUseId(idOrName)
-		if not okAuth then return nil, authErr end
-		local v = vaultById_[tonumber(idOrName)]
-		if not v then return nil, Errors.make(Errors.ASSET_NOT_FOUND, "no vault contains id " .. tostring(idOrName)) end
-		return v:readAssetBytes(kind, idOrName)
-	end
-	local v = vaults_[1]
-	if not v then return nil, Errors.make(Errors.ASSET_NOT_FOUND, "no vault mounted") end
-	return v:readAssetBytes(kind, idOrName)
-end
-
 function VfxSDK.shutdown()
 	VfxSDK.destroyAll()
 	Cache.clear()
-	closeVaults()
 	Registry.clear()
-	License.reset()
 	initialized_ = false
 end
 
