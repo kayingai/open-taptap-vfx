@@ -1,72 +1,51 @@
 # open-taptap-vfx
 
-**SuperVfxSDK 0.2.0** 是面向 TapTap Maker / UrhoX 的明文 Flipbook 特效 SDK，包含 Lua 运行时、运行时着色器、starter 示例、接入文档与示例代码。
+**SuperVfxSDK 0.2.0** 是面向 **TapTap Maker / UrhoX** 专项优化和定制的 2D Flipbook 特效播放器与特效文件规范，封装为可直接引入项目的 Lua SDK，内置运行时着色器与示例资源。
 
-> 0.2.0 改用明文图集 + manifest 分发，不再包含 `.vfxp` 加密包、`masterKey`、`keyProvider` 与 `license.json`。完整特效库由 kaying-asset-server 提供；旧版加密示例保留在 `v1.x` 分支。
-
-## 包含内容
-
-- **SDK**：`scripts/vfx_sdk/`（版本 `0.2.0`，入口 `require "scripts.vfx_sdk.init"`，明文 `catalog` 模式）
+- **特效播放器**：`scripts/vfx_sdk/`（`VfxSDK`，提供加载、实例播放、参数调节、生命周期管理与纹理缓存）
+- **特效文件规范**：`vfx-manifest/v1`（`catalog` 索引 + `manifest.json` + 明文图集 `atlas_<id>.png/.xml` + 缩略图），支持按单特效 zip 分发
 - **运行时着色器**：`assets/shaders/blgl/`（`vfx_flipbook.shader`、`vfx_flipbook_add.shader`、`vfx_backdrop.shader`）
-- **Starter 示例**：`samples/`（含 `vfx_catalog.lua`、`manifest.json`、5 个示例特效的 `textures/vfx/*.png|xml` 与缩略图）
-- **文档**：`AGENTS.md`、`docs/AGENT_INSTALL_GUIDE.md`、`docs/API_REFERENCE.md`
-- **示例代码**：`examples/basic_usage.lua`、`multi_instance.lua`、`modify_by_id.lua`
-- **预览图**：`docs/previews/preview_<id>.png`
+- **Starter 示例**：`samples/`（含 `vfx_catalog.lua`、`manifest.json` 与 5 个示例特效资源）
+- **文档与示例**：`AGENTS.md`、`docs/`、`examples/`
 
-## 快速开始
+---
 
-将以下文件拷贝到 TapTap Maker / UrhoX 工程：
+## 给 AI Agent 的接入指令（点击复制，粘贴即可）
 
-| 本仓库 | 目标工程 |
-| --- | --- |
-| `scripts/vfx_sdk/` | `scripts/vfx_sdk/` |
-| `assets/shaders/blgl/*.shader` | `assets/shaders/blgl/` |
-| `samples/textures/vfx/` | `assets/textures/vfx/` |
-| `samples/vfx_catalog.lua` | `scripts/data/vfx_catalog.lua` |
+```text
+请将开源项目 open-taptap-vfx（https://github.com/kayingai/open-taptap-vfx）中的 SuperVfxSDK 0.2.0 接入当前 TapTap Maker / UrhoX 项目，并按以下步骤执行：
 
-```lua
-local VfxSDK = require "scripts.vfx_sdk.init"
-local Catalog = require "scripts.data.vfx_catalog"
+1. 安装运行时与 starter 资源（可从仓库直接获取，或 git clone 到临时目录后拷贝；不要把临时仓库或 docs/、examples/ 放进游戏运行目录）：
+   - scripts/vfx_sdk/ → <项目>/scripts/vfx_sdk/
+   - assets/shaders/blgl/*.shader → <项目>/assets/shaders/blgl/
+   - samples/textures/vfx/ → <项目>/assets/textures/vfx/
+   - samples/vfx_catalog.lua → <项目>/scripts/data/vfx_catalog.lua
 
-function Start()
-    local ok, err = VfxSDK.init({ catalog = Catalog, maxCachedTextures = 4 })
-    if not ok then print("[vfx] init failed:", err and err.code) return end
-    VfxSDK.preload({ 4786 })
+2. 如需更多特效，通过 Asset Server 获取单个特效 zip（预览图无需鉴权）：
+   - 服务地址：https://api.mini.kayingai.com/asset-server
+   - HTTP MCP：https://api.mini.kayingai.com/asset-server/mcp（请求头 Authorization: Bearer <token>），可调用 search_assets(query, types=["vfx"])、get_asset(id) 查询 kayingvfx:<id> 的元数据与权限
+   - HTTP 下载：curl -H "Authorization: Bearer <token>" -o vfx_<id>.zip "https://api.mini.kayingai.com/asset-server/v1/assets/kayingvfx%3A<id>/download"
+   - 解压到 <项目>/assets/，得到 manifest.json 与 textures/vfx/atlas_<id>.png/.xml、textures/vfx/thumbs/thumb_<id>.png
+   - Token 从用户处获取或使用已配置的环境变量 ASSET_TOKEN / MCP 鉴权；如暂无 Token，可先使用 starter 示例完成接入
+   - 将下载 zip 中 manifest.json 的 effects 条目合并进 scripts/data/vfx_catalog.lua（或在运行时用 VfxSDK.CatalogLoader.fromJson 生成 catalog）
 
-    local fx = VfxSDK.spawn(4786, {
-        parent = someNode,
-        position = Vector3(0, 1.2, 0),
-        baseSize = 2.5,
-        loop = true,
-    })
-end
+3. catalog 条目字段与 samples/vfx_catalog.lua 一致：id, cat, title, short, element, kind, desc, duration, columns, rows, frames, loop, accent, colors, atlas, thumb；atlas/thumb 从 <项目>/assets/ 根写起（例如 textures/vfx/atlas_741.png）。
 
-function HandleUpdate(eventType, eventData)
-    VfxSDK.update(eventData["TimeStep"]:GetFloat())
-end
+4. 业务代码接入（只通过 require "scripts.vfx_sdk.init" 调用，不要 require 内部模块）：
+   - 启动：local VfxSDK = require "scripts.vfx_sdk.init"; local Catalog = require "scripts.data.vfx_catalog"; local ok, err = VfxSDK.init({ catalog = Catalog, maxCachedTextures = 4 }); 建议随后调用 VfxSDK.preload({ <目标ID> })
+   - 每帧：VfxSDK.update(dt)
+   - 退出：VfxSDK.shutdown()
+   - 播放：VfxSDK.spawn(<目标ID>, { parent = targetNode, position = Vector3(0, 1.2, 0), baseSize = 2.0, loop = false, autoDestroy = true })
+   - 调参：VfxSDK.modify(<目标ID>, { speed = 1.2, gain = 1.3, tint = "#7cc8ff", additive = true }, { applyToActive = true })；可改参数为 speed/scale/gain/saturation/hue/tint/additive/loop/blendFrames/mirror/sway，禁止修改 id/atlas/columns/rows/frames/duration
+   - 0.2.0 只接受明文 catalog，禁止传入 packs/masterKey/license/keyProvider/strict/signingKey 等 1.x 参数
+   - 保持 TapTap Maker 的 .project/settings.json 中 build.asset_dirs 为 ["../assets","../scripts"]
 
-function Stop()
-    VfxSDK.shutdown()
-end
+5. 完成标准：scripts/vfx_sdk/、assets/shaders/blgl/*.shader、assets/textures/vfx/、scripts/data/vfx_catalog.lua 均已就位；VfxSDK.init 返回 true；VfxSDK.getMeta(<目标ID>) 可读；触发位置调用 VfxSDK.spawn 可播放。完成后汇报修改/新增的文件路径与播放调用位置。
 ```
 
-## 接入 Asset Server
+---
 
-完整特效库由 **kaying-asset-server** 提供，按单个特效打包为 zip，内含 `manifest.json`、`textures/vfx/atlas_<id>.png/.xml` 与 `textures/vfx/thumbs/thumb_<id>.png`。
-
-1. 向 Asset Server 管理员申请 Bearer Token。
-2. 配置 MCP 或直接调用 REST：
-   - **HTTP MCP**：`<ASSET_SERVER_URL>/mcp`，请求头 `Authorization: Bearer <token>`；可使用 `search_assets`、`get_asset`、`get_quota`、`list_providers`。下载通过 REST `GET /v1/assets/kayingvfx%3A<id>/download`（带同一 Authorization）。
-   - **stdio MCP**：`node dist/cli.js mcp`，需与 Asset Server 的数据库和 VFX 目录同机可访问；环境变量 `ASSET_TOKEN`、`ASSET_SERVER_DB_PATH`、`ASSET_SERVER_VFX_DIR`（可选 `ASSET_DOWNLOAD_DIR`），支持 `download_asset` 下载并解压。
-3. 常用调用示例：
-   - `search_assets(query="圣盾弹射", types=["vfx"])` → 命中 `kayingvfx:741`
-   - `get_asset(id="kayingvfx:741")` → 查看元数据、预览地址与 `entitlement`
-   - `download_asset(id="kayingvfx:741", dest_dir="…")`（stdio）或 REST 下载 → 解压到工程 `assets/`
-4. 将下载得到的特效条目合并生成 `scripts/data/vfx_catalog.lua`；也可以在运行时用 `VfxSDK.CatalogLoader.fromJson(manifestJson)` 解析 `manifest.json` 生成 catalog。
-
-预览图地址 `/vfx/previews/thumb_<id>.png` 无需 Token。同一 Token 对同一特效在 24 小时内重复下载只计一次额度。鉴权或额度错误返回 `401` / `403` / `410`，具体错误码见安装指南。
-
-## Starter 示例
+## 效果预览
 
 | 预览 | 名称 | 编号 | 分类 | 元素 | 时长 | 默认循环 |
 | --- | --- | ---: | --- | --- | ---: | :---: |
@@ -76,32 +55,11 @@ end
 | <img src="docs/previews/preview_4786.png" width="88" alt="垂直雷柱" /> | 垂直雷柱 | `4786` | 雷霆电光 | 雷 | 2.40s | 是 |
 | <img src="docs/previews/preview_141.png" width="88" alt="炼金毒雾" /> | 炼金毒雾 | `141` | 秘术法阵 | 毒 | 5.10s | 是 |
 
-## 目录结构
+---
 
-```text
-open-taptap-vfx/
-  AGENTS.md                      # Agent 协作说明
-  README.md
-  scripts/vfx_sdk/               # SuperVfxSDK 0.2.0（明文 catalog）
-    init.lua                     # 公共入口
-    catalog_loader.lua           # manifest JSON/table -> catalog
-    registry.lua / params.lua / cache.lua / instance.lua / stage.lua / shader_provider.lua / errors.lua / version.lua
-  assets/shaders/blgl/           # 运行时着色器
-  samples/
-    manifest.json                # vfx-manifest/v1
-    vfx_catalog.lua              # 可直接 require 的 catalog 表
-    textures/vfx/atlas_*.png|xml
-    textures/vfx/thumbs/thumb_*.png
-  docs/
-    AGENT_INSTALL_GUIDE.md
-    API_REFERENCE.md
-    previews/
-  examples/
-    basic_usage.lua / multi_instance.lua / modify_by_id.lua
-```
+## 版本与文档
 
-## 版本与支持
-
-- 版本 `0.2.0`，资源清单协议 `vfx-manifest/v1`；`1.x`（加密 `.vfxp`）分支已冻结。
-- 更多特效、商业授权与 Token 签发请联系发行方或 Asset Server 管理员。
-- 完整的安装、初始化与参数调整步骤见 [`docs/AGENT_INSTALL_GUIDE.md`](docs/AGENT_INSTALL_GUIDE.md)，API 签名与白名单见 [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)。
+- 当前版本 `0.2.0`，使用明文 `catalog` 与 `vfx-manifest/v1` 资源规范；旧版加密方案位于 `v1.x` 分支。
+- 接入指南：[docs/AGENT_INSTALL_GUIDE.md](docs/AGENT_INSTALL_GUIDE.md)
+- API 参考：[docs/API_REFERENCE.md](docs/API_REFERENCE.md)
+- 示例代码：[examples/basic_usage.lua](examples/basic_usage.lua)、[examples/multi_instance.lua](examples/multi_instance.lua)、[examples/modify_by_id.lua](examples/modify_by_id.lua)
