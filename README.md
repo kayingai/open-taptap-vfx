@@ -41,6 +41,8 @@
    - 保持 TapTap Maker 的 .project/settings.json 中 build.asset_dirs 为 ["../assets","../scripts"]
 
 5. 完成标准：scripts/vfx_sdk/、assets/shaders/blgl/*.shader、assets/textures/vfx/、scripts/data/vfx_catalog.lua 均已就位；VfxSDK.init 返回 true；VfxSDK.getMeta(<目标ID>) 可读；触发位置调用 VfxSDK.spawn 可播放。完成后汇报修改/新增的文件路径与播放调用位置。
+
+现在需要的素材编号为 4786。
 ```
 
 ---
