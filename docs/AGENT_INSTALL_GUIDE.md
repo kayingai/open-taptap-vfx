@@ -1,111 +1,90 @@
-# AI Agent 安装与接入指南（SuperVfxSDK）
+# AI Agent 安装与接入指南（SuperVfxSDK 2.0 / 明文 catalog）
 
-本指南设计为**可被 AI Agent 严格按步骤执行**的确定性接入流程。目标：在任意 UrhoX Lua 工程中，以零侵入方式安装 `SuperVfxSDK` 并播起示例特效。
+目标：在任意 UrhoX Lua / TapTap Maker 工程中安装 SuperVfxSDK 2.0，并通过 Asset Server 的 Token 下载明文特效、完成初始化与验收。
 
 ---
 
-## Step 1：拷贝必需文件到目标 UrhoX 工程
+## Step 1：拷贝运行时文件到目标工程
 
 假设目标工程根目录为 `<TARGET>`：
 
-| 源路径（本仓库） | 目标路径 | 说明 |
+| 源路径（本仓库 / 下载物） | 目标路径 | 说明 |
 | --- | --- | --- |
-| `scripts/vfx_sdk/*.lua` | `<TARGET>/scripts/vfx_sdk/` | SDK 核心运行时（请使用本仓库最新版本，已含 UrhoX 兼容修复） |
-| `packs/sample_5.vfxp` | `<TARGET>/packs/sample_5.vfxp` | 加密示例特效包 |
-| `packs/sample_5.vfxp` | `<TARGET>/assets/packs/sample_5.vfxp` | **TapTap Maker 必加**：Maker 只打包 `assets/` 与 `scripts/`，需镜像一份到 `assets/packs/`；构建后资源路径仍为 `packs/sample_5.vfxp` |
-| `assets/shaders/blgl/*.shader` | `<TARGET>/assets/shaders/blgl/` | Flipbook 与背景着色器 |
-| `license.json`（可选） | `<TARGET>/assets/license.json` | 启用严格授权校验时使用；随包资源需通过 `cache:GetFile("license.json")` 读取（`File()` 仅解析存档目录） |
+| `scripts/vfx_sdk/` | `<TARGET>/scripts/vfx_sdk/` | SDK 2.0 运行时（明文模式，唯一公共入口 `scripts.vfx_sdk.init`） |
+| `assets/shaders/blgl/*.shader` | `<TARGET>/assets/shaders/blgl/` | Flipbook / 背景着色器（必须） |
+| `samples/textures/vfx/`（starter）或下载的 zip 解压结果 | `<TARGET>/assets/textures/vfx/` | 图集 `atlas_<id>.png/.xml` 与缩略图 `thumbs/thumb_<id>.png` |
+| `samples/vfx_catalog.lua`（starter）或合并后的 catalog | `<TARGET>/scripts/data/vfx_catalog.lua` | 供 `require "scripts.data.vfx_catalog"` 使用 |
 
-> **TapTap Maker 构建注意**：`.project/settings.json` 的 `build.asset_dirs` 只允许 `["../assets","../scripts"]`，不要为了放 `packs/` 去改它；把 `sample_5.vfxp` 镜像到 `assets/packs/sample_5.vfxp` 即可随包发布（或按工程现有资源目录规则放到等价位置）。另外 `.vfxp` 是自定义数据文件，引擎不会自动加载，必须先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 成功后再 `VfxSDK.init()`（见 Step 3）。
-
-> **不要拷贝** `docs/`（含 `docs/previews/` 预览图）、`examples/`、`manifests/`、`README.md` 到 `<TARGET>` 的游戏运行目录中。
-
-> **若用户只要求单独引入某个特效（如 `#741`）**：仍需完成 Step 1 的共享运行时拷贝（因为 5 个示例特效共用同一个 `packs/sample_5.vfxp`），随后在 Step 4 中仅调用目标编号的 `VfxSDK.spawn(<ID>, ...)` 即可。若目标工程已安装过 `SuperVfxSDK`，跳过 Step 1 直接进入 Step 4 接线。
+不要拷贝：`docs/`、`examples/`、`samples/manifest.json` 到游戏运行目录（`samples/textures/vfx` 与 `vfx_catalog.lua` 除外）。不要修改 TapTap Maker 的 `build.asset_dirs`（保持 `["../assets","../scripts"]`）。
 
 ---
 
-## Step 2：读取示例特效清单
+## Step 2：获取特效资源（Asset Server MCP + Token）
 
-从 `manifests/effects_sample_5.json` 读取可用的 5 个特效编号：
-- `741`（圣盾弹射 / 光 / 单次）
-- `341`（雪雾爆裂 / 冰 / 单次）
-- `4613`（裂空双陨 / 火 / 单次）
-- `4786`（垂直雷柱 / 雷 / 循环）
-- `141`（炼金毒雾 / 毒 / 循环）
+完整特效库由 **kaying-asset-server** 提供，目录/预览公开（不对外展示特效总数），zip 下载需 Bearer Token。
+
+- 配置 MCP：
+  - **HTTP（推荐，远程 Agent）**：`<ASSET_SERVER_URL>/mcp`，请求头 `Authorization: Bearer <token>`；支持 `search_assets`/`get_asset`/`get_quota`/`list_providers`，下载用同一 token 调 REST `/v1/assets/kayingvfx%3A<id>/download`
+  - **stdio（与 Asset Server 同机或可访问其 DB/存储目录）**：`node /path/to/kaying-asset-server/dist/cli.js mcp`，环境变量 `ASSET_TOKEN=<token>`、`ASSET_SERVER_DB_PATH=<sqlite>`、`ASSET_SERVER_VFX_DIR=<vfx-dist>`（可选 `ASSET_DOWNLOAD_DIR=<TARGET>/assets`）；提供 `download_asset`
+- 调用流程（示例）：
+  1. `search_assets(query="圣盾弹射", types=["vfx"])` → 找到 `kayingvfx:741`（预览图 URL 公开）
+  2. `get_asset(id="kayingvfx:741")` → 确认元数据（duration/columns/rows/frames/loop）与 `entitlement`
+  3. stdio：`download_asset(id="kayingvfx:741", dest_dir="<TARGET>/assets")` → 下载并解压单特效 zip（含 `manifest.json` + `textures/vfx/atlas_741.png/.xml` + `thumbs/thumb_741.png`）；HTTP：用 curl 调 REST 下载并解压
+- HTTP 备选：
+  ```bash
+  curl -fL -H "Authorization: Bearer $ASSET_TOKEN" \
+    -o vfx_741.zip "<ASSET_SERVER_URL>/v1/assets/kayingvfx%3A741/download"
+  unzip -o vfx_741.zip -d <TARGET>/assets
+  ```
+- 计数规则：同一 token + 同一特效 24 小时滚动窗口内只计一次额度；窗口内重复下载仍成功但不扣额度。错误码：`401 UNAUTHORIZED`、`403 FORBIDDEN`、`403 QUOTA_EXCEEDED`、`410 TOKEN_EXPIRED` / `TOKEN_REVOKED`。遇到错误请告知用户，不要尝试绕过。
+- 若下载了多个特效，需要生成多特效 catalog：合并各 zip 内 `manifest.json` 的 `effects` 数组；或运行时用 `VfxSDK.CatalogLoader` 解析汇总后的 manifest。
 
 ---
 
-## Step 3：初始化 SDK（UrhoX 须先下载 `.vfxp`）
-
-`.vfxp` 属于自定义数据文件，UrhoX **不会**自动加载，也不会进入 DWP 预加载；在目标工程启动逻辑（如 `Start()` 或 `bootstrap.lua`）中必须先通过 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 下载/就绪，成功后再调用一次 `VfxSDK.init()`。`init` 完成之前不要调用 `VfxSDK.spawn`（可用 `VfxSDK.isInitialized()` 或自己的 ready 标记兜底）：
+## Step 3：初始化 SDK（明文 catalog）
 
 ```lua
 local VfxSDK = require "scripts.vfx_sdk.init"
-
--- 仅限本示例包 sample_5.vfxp 的公开评估密钥（正式商业包请改为 keyProvider 在线获取）
-local SAMPLE_MASTER_KEY  = "53616d706c654f6e6c795666785061636b4b65793230323644656d6f30303031"
-local SAMPLE_SIGNING_KEY = "53616d706c654f6e6c794c69635369676e4b65793230323644656d6f30303032"
-local PACK_PATH = "packs/sample_5.vfxp"
+local Catalog = require "scripts.data.vfx_catalog"
 
 local vfxReady = false
 
-local function loadJsonFile(path)
-    -- 随包资源用 cache:GetFile 读取；File(path, FILE_READ) 只解析存档目录
-    local f = cache:GetFile(path)
-    if not f or not f:IsOpen() then return nil end
-    local text = f:ReadString()
-    f:Close()
-    return cjson.decode(text)
-end
-
-local function initSdk()
+function Start()
     local ok, err = VfxSDK.init({
-        packs = { PACK_PATH },
-        masterKey = SAMPLE_MASTER_KEY,
-        license = loadJsonFile("license.json"),   -- 可选：严格商业校验时传入（随包时放 assets/license.json）
-        signingKey = SAMPLE_SIGNING_KEY,          -- 可选：校验 license HMAC-SHA256
-        appId = "com.example.urhox-game",         -- 须与 license.json 内 appId 一致
-        strict = false,                           -- 商业上线建议设为 true
-        strictVerify = true,                      -- 解密后校验每个资源块 SHA-256
-        maxCachedTextures = 8,                    -- LRU 纹理缓存上限
+        catalog = Catalog,          -- 2.0 唯一资源入口；不能再传 packs/masterKey/license/keyProvider/strict
+        maxCachedTextures = 4,      -- 可选，LRU 纹理缓存数量
     })
     if not ok then
         print("[vfx_sdk] init failed:", err and err.code, err and err.message)
-        return false
+        return
     end
-    -- 推荐：启动时预热要用的图集（如 #4786 为 2560×2560 PNG），避免首次 spawn 同步解密/解码造成卡顿
+    -- 推荐：预热要用的图集，避免首次 spawn 同步解码造成卡顿
     VfxSDK.preload({ 4786 })
     vfxReady = true
-    return true
 end
-
-local function startSdk()
-    if cache and cache.DownloadResource then
-        local called = pcall(cache.DownloadResource, cache, PACK_PATH, function(success, errMsg)
-            if not success then
-                print("[vfx_sdk] pack download failed:", errMsg, "(trying direct init)")
-            end
-            initSdk()
-        end)
-        if not called then initSdk() end
-    else
-        initSdk()
-    end
-end
-
-startSdk()
--- 之后在业务触发处：if vfxReady and VfxSDK.isInitialized() then VfxSDK.spawn(...) end
 ```
+
+也可以用 manifest 动态生成 catalog（例如把下载 zip 里的 `manifest.json` 放到工程资源后）：
+
+```lua
+local VfxSDK = require "scripts.vfx_sdk.init"
+local text = -- 读取 manifest.json 字符串（随包资源用 cache:GetFile；或直接拼成 Lua 表）
+local catalog, err = VfxSDK.CatalogLoader.fromJson(text)
+if not catalog then print("[vfx_sdk] catalog failed:", err and err.code, err and err.message) return end
+VfxSDK.init({ catalog = catalog })
+```
+
+catalog 条目字段与 `samples/vfx_catalog.lua` 一致：`id, cat, title, short, element, kind, desc, duration, columns, rows, frames, loop, accent, colors, atlas, thumb`（`atlas`/`thumb` 相对资源根，如 `textures/vfx/atlas_741.png`）。
 
 ---
 
-## Step 4：播放特效（二选一）
+## Step 4：播放特效
 
 ### 方式 A：嵌入已有 3D 游戏场景（推荐）
 
 ```lua
 local fx, err = VfxSDK.spawn(741, {
-    parent = myHeroNode,                    -- 挂载到任意 Node；或传 scene = myScene
+    parent = myHeroNode,                    -- 挂到任意 Node；或传 scene = myScene
     position = Vector3(0, 1.2, 0),
     baseSize = 2.0,
     loop = false,
@@ -120,9 +99,8 @@ local fx, err = VfxSDK.spawn(741, {
         additive = true,
     },
 })
+if not fx then print("[vfx] spawn failed:", err and err.code, err and err.message) end
 ```
-
-> **摆位提示**：`baseSize` 对应的 Flipbook 平面居中于 `position`。挂到角色节点做受击特效时（如 #4786 垂直雷柱 `position = Vector3(0, 1.2, 0)`），如果直接放在角色身体中心，细长的雷柱会被角色模型遮挡；给目标单独建一个稳定挂点并略向镜头方向偏移（例如 z − 0.55），或调整 `position` 偏移即可完整看到光束。
 
 ### 方式 B：独立预览舞台（Demo / 选单 / 展示页）
 
@@ -143,89 +121,60 @@ local fx = VfxSDK.spawn(4786, {
 
 ---
 
-## Step 5：按编号修改效果
+## Step 5：按编号修改参数
 
 ```lua
--- 修改 ID 4786 的全局默认表现参数，并同步到当前所有正在播放的 4786 实例
 local ok, resOrErr = VfxSDK.modify(4786, {
     speed = 1.5,
-    gain = 1.4,
-    hue = 120,
+    gain = 3.4,
     tint = "#80ffc2",
     additive = true,
+    scale = 2.0,
 }, { applyToActive = true })
 ```
 
----
-
-## 表现参数与可见性建议（重要）
-
-SDK 通用默认参数是中性基线：`additive = false`（alpha 混合）、`gain = 1`、`scale = 1`。对于细长或透明度高的特效——尤其是 **#4786 垂直雷柱**（2560×2560 图集每格 320px，闪电本体只占中央约 2% 宽度）——在 `baseSize = 2.5` 时若不提亮放大，屏幕上可能只剩 2–3px 细线。
-
-> **已固化默认值**：`packs/sample_5.vfxp` 已为 `#4786` 固化 `bakedParams = { additive = true, gain = 3.2, saturation = 1.2 }`，直接 `spawn(4786)` 即可获得高可见度；嵌入 3D 场景时建议再配合 `scale = 2.0`（独立全屏 `Stage` 保持 `scale = 1.0` 即可）。
-
-推荐把 SDK 特效本身作为最亮主体来提亮放大（全部是白名单参数）：
-
-```lua
--- 方式 A：仅影响这一次实例（3D 场景示例）
-local inst = VfxSDK.spawn(4786, {
-    parent = targetNode,
-    position = Vector3(0, 1.2, 0),
-    baseSize = 2.5,
-    loop = true,
-    params = {
-        additive = true,   -- 叠加发光，比默认 alpha 混合醒目得多（#4786 已固化）
-        gain = 3.2,        -- 3.2–3.6 在暗场配合 bloom 较合适（上限 6，#4786 已固化）
-        scale = 2.0,       -- 3D 场景放大序列帧平面（有效高度约 5m；全屏 Stage 保持 1.0）
-        saturation = 1.2,
-    },
-})
-
--- 方式 B：运行中统一调整所有 #4786
-VfxSDK.modify(4786, { additive = true, gain = 3.2, scale = 2.0, saturation = 1.2 }, { applyToActive = true })
-```
-
-- **不要用自绘的高亮实心光柱 / 大面积白闪去“加强”序列帧雷柱**：叠加后会过曝成一团白柱，反而把 SDK 闪电本体盖住（实测如此）。地面法阵、电环、电光、点闪光、震屏等辅助效果保持克制即可，最亮的元素应是 SDK 序列帧本体。
-- 挂到角色身上时，挂点略向镜头方向前移（例如 z − 0.55），避免序列帧平面被角色身体遮挡（见 Step 4 摆位提示）。
+白名单参数：`speed` `scale` `gain` `saturation` `hue` `tint` `additive` `loop` `blendFrames` `mirror` `sway`；结构字段 `id/atlas/columns/rows/frames/duration` 修改会返回 `PARAM_FORBIDDEN`。
+细长特效（如 `#4786` 垂直雷柱）在 3D 场景中建议放大/提亮（`scale ≈ 2.0`、`gain 3.2–3.6`、`additive = true`）；全屏独立 Stage 保持 `scale = 1.0`。不要叠加自绘高亮实心光柱，会过曝遮住序列帧主体。
 
 ---
 
-## Step 6：接通主循环与退出清理
+## Step 6：主循环与退出清理
 
 ```lua
--- 每帧 Update 中调用
-function Update(dt)
+function HandleUpdate(eventType, eventData)
+    local dt = eventData["TimeStep"]:GetFloat()
     VfxSDK.update(dt)
 end
 
--- 退出 Stop 中调用
 function Stop()
     VfxSDK.shutdown()
 end
 ```
 
+注意：同一事件全局只保留最后一次 `SubscribeToEvent("Update", ...)` 订阅，多个模块每帧更新时请在入口的单个 Update 处理函数里依次调用。
+
 ---
 
-## Step 7：验收清单（Agent 完成接入后逐项自检）
+## Step 7：验收清单（Agent 完成后逐项自检）
 
-- [ ] `scripts/vfx_sdk/`、`packs/sample_5.vfxp`、`assets/shaders/blgl/` 三处文件均已到位；TapTap Maker 工程已把包镜像到 `assets/packs/sample_5.vfxp`（`build.asset_dirs` 保持默认）。
-- [ ] 启动时已先 `cache:DownloadResource("packs/sample_5.vfxp", cb)`，并在回调成功（或降级直连）后才调用 `VfxSDK.init()`；`VfxSDK.spawn` 仅在 init 成功后调用。
-- [ ] （推荐）init 成功后已调用 `VfxSDK.preload({ <目标ID> })` 预热图集。
-- [ ] `VfxSDK.init()` 返回 `true, nil`，`VfxSDK.count()` 等于 `5`。
-- [ ] `VfxSDK.getMeta(4786)` 返回有效元数据；调用未包含的编号（如 `99999`）返回 `INVALID_ID`。
-- [ ] 调用 `VfxSDK.modify(4786, { atlas = "bad.png" })` 被拒绝并返回 `PARAM_FORBIDDEN`。
-- [ ] 宿主 `Update(dt)` 每帧调用 `VfxSDK.update(dt)`，退出调用 `VfxSDK.shutdown()`。
-- [ ] 宿主代码中不存在对 `scripts/vfx_sdk/` 内部子模块（`vault`/`crypto`/`cache`）的直接 `require`。
+- [ ] `scripts/vfx_sdk/`、`assets/shaders/blgl/*.shader`、`assets/textures/vfx/atlas_<id>.png/.xml` 已到位；`scripts/data/vfx_catalog.lua` 存在且条目 `atlas`/`thumb` 路径可达。
+- [ ] 代码中没有直接 require 内部子模块（`registry`/`cache`/`instance`/`params` 等），只 require `scripts.vfx_sdk.init`。
+- [ ] 代码中不包含 `packs`、`masterKey`、`license`、`keyProvider`、`signingKey`、`strict`、`.vfxp` 等 1.x 用法。
+- [ ] 已用 Token 从 Asset Server 下载所需特效且未打印/写入 token 明文；遇到 401/403/410 已有提示逻辑。
+- [ ] `VfxSDK.init({ catalog = Catalog })` 返回 `true, nil`；`VfxSDK.count()` 等于加载的特效数；`VfxSDK.getMeta(id)` 有值；未知 id 返回 `INVALID_ID`。
+- [ ] `VfxSDK.modify(id, { atlas = "bad.png" })` 返回 `PARAM_FORBIDDEN`。
+- [ ] 主循环每帧 `VfxSDK.update(dt)`，退出 `VfxSDK.shutdown()`。
+- [ ] 触发处 `VfxSDK.spawn(id, …)` 可正常播放（循环特效按需 `inst:destroy()`）。
 
 ## 常见问题
 
-| 错误码 / 现象 | 含义 | 排查方向 |
-| --- | --- | --- |
-| `ASSET_NOT_FOUND` | 找不到 `.vfxp` 包 | ① Maker 工程需把包镜像到 `assets/packs/sample_5.vfxp` 参与打包；② `.vfxp` 属自定义数据文件，须先 `cache:DownloadResource("packs/sample_5.vfxp", cb)` 成功后再 `init`；③ 不要用 `File()` 读取随包资源（仅解析存档目录） |
-| `CORRUPT_PACK` | 包签名/哈希失败或密钥错误 | 检查 `masterKey` 是否匹配，或文件是否损坏 |
-| `AUTH_APP_MISMATCH` | `appId` 与授权文件不符 | 将 `init({ appId = ... })` 与 `license.json` 对齐 |
-| `AUTH_ID_DENIED` | 请求的特效编号不在授权白名单 | 仅使用 `manifests/effects_sample_5.json` 中的 5 个 ID |
-| `SHADER_INIT_FAILED` | 着色器加载失败 | 确认 `assets/shaders/blgl/*.shader` 已正确拷贝 |
-| `argument #2 is 'VectorBuffer'; 'Deserializer' expected` / `SurfaceShader sampler 'atlas_tex' ... not marked sRGB` | 使用了旧版 `scripts/vfx_sdk/vault.lua` | 更新为仓库最新 `scripts/vfx_sdk/vault.lua`（已内置 UrhoX `_ENV` 全局代理读取、`tolua.cast(VectorBuffer, "Deserializer")` 桥接与 `Texture2D:SetSRGB(true)` 修复） |
-| 首次 `spawn` 卡顿约数秒 | 2560×2560 图集首次在内存中解密/解码 | `init` 成功后调用 `VfxSDK.preload({ <目标ID> })` 在启动阶段预热 |
-| 雷柱类特效太淡、几乎看不见 | 细长序列帧在 3D 场景中占比太小或被覆盖 | `#4786` 已固化 `additive=true / gain=3.2 / saturation=1.2`，3D 场景可再调大 `scale`（如 `1.8–2.0`）或 `gain`（`3.2–3.6`）；避免叠加自绘高亮实心光柱导致过曝盖住主体 |
+| 现象 / 错误码 | 原因与排查 |
+| --- | --- |
+| `ASSET_NOT_FOUND`（spawn/纹理缺失） | 图集文件未放到 `assets/textures/vfx/`，或 catalog 的 `atlas` 路径不是从资源根写起 |
+| `SHADER_INIT_FAILED` | 确认 `assets/shaders/blgl/*.shader` 已拷贝且未被重命名 |
+| `INVALID_ARG`（init 返回） | 传了 1.x 旧参数（`packs`/`masterKey`/`license` 等），改为只传 `catalog` |
+| `INVALID_ID` | 编号不在已加载 catalog 中；检查下载解压与 catalog 合并 |
+| `PARAM_FORBIDDEN` | 修改了结构字段；只能改白名单表现参数 |
+| 下载 401/403/410 | Token 缺失/错误、不在 allowlist、scope 不含 `asset:download`、过期或吊销；联系管理员在 `/admin` 或 `keys create` 处理 |
+| 下载 403 `QUOTA_EXCEEDED` | 该 Token 额度用尽；同一特效 24h 内重复下载不扣额度，超出窗口会再次计数 |
+| 首次 spawn 卡顿 | 启动时 `VfxSDK.preload({ 目标ID })` 预热图集 |

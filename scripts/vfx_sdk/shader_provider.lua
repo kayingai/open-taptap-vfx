@@ -1,5 +1,5 @@
 -- scripts/vfx_sdk/shader_provider.lua — 着色器统一供给层
--- Phase 1 使用资源路径加载；Phase 3 可切换为 .vfxp 内嵌/校验后加载。
+-- 使用资源路径加载 Flipbook / 背景着色器。
 
 local ShaderProvider = {}
 

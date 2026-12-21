@@ -2,7 +2,6 @@
 
 local Errors = require "scripts.vfx_sdk.errors"
 local Params = require "scripts.vfx_sdk.params"
-local License = require "scripts.vfx_sdk.license"
 
 local Registry = {}
 
@@ -28,7 +27,6 @@ local function copyMeta(entry)
 		loop = entry.loop,
 		accent = entry.accent,
 		colors = entry.colors,
-		packId = entry.packId,
 	}
 end
 
@@ -70,8 +68,6 @@ end
 function Registry.getMeta(id)
 	local rec = Registry.getRecord(id)
 	if not rec then return nil, Errors.make(Errors.INVALID_ID, "unknown effect id: " .. tostring(id)) end
-	local ok, err = License.canUseId(rec.meta.id)
-	if not ok then return nil, err end
 	local out = copyMeta(rec.meta)
 	out.bakedParams = Params.clone(rec.baked)
 	out.overrideParams = Params.clone(overrides_[rec.meta.id])
@@ -98,8 +94,6 @@ function Registry.modify(id, patch)
 	if not rec then
 		return false, Errors.make(Errors.INVALID_ID, "unknown effect id: " .. tostring(id))
 	end
-	local okAuth, authErr = License.canUseId(nid)
-	if not okAuth then return false, authErr end
 
 	local clean, err = Params.validatePatch(patch)
 	if not clean then
@@ -178,19 +172,17 @@ function Registry.getIndexById(id)
 	return nil
 end
 
--- filter: { cat = string, element = string, licensedOnly = boolean }
+-- filter: { cat = string, element = string }
 function Registry.list(filter)
 	local out = {}
 	local cat = filter and filter.cat
 	local element = filter and filter.element
-	local licensedOnly = filter and filter.licensedOnly
 	for _, id in ipairs(list_) do
 		local rec = byId_[id]
 		if rec then
 			local match = true
 			if cat and rec.meta.cat ~= cat then match = false end
 			if element and rec.meta.element ~= element then match = false end
-			if licensedOnly and not License.canUseId(id) then match = false end
 			if match then
 				out[#out + 1] = id
 			end

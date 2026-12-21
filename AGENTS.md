@@ -1,36 +1,36 @@
-# open-taptap-vfx — AI Agent 使用指令
+# open-taptap-vfx — AI Agent 使用指令（SuperVfxSDK 2.0）
 
-本仓库是 **SuperVfxSDK** 对外可分发示例包（含封装好的 Lua SDK、5 个加密示例特效 `.vfxp`、运行时着色器与示例授权）。
-远端仓库：`https://github.com/kayingai/open-taptap-vfx`
+本仓库是 **SuperVfxSDK 2.0** 对外分发包：明文 Flipbook 特效 SDK、3 个运行时着色器、5 个 starter 明文特效、示例与接入文档。远端仓库：`https://github.com/kayingai/open-taptap-vfx`
 
 ## 核心规则（AI Agent 必读）
-1. **只通过公共入口调用**：`local VfxSDK = require "scripts.vfx_sdk.init"`。禁止直接 `require` 内部子模块（如 `vault.lua`、`crypto.lua`、`cache.lua`）。
-2. **完整安装清单**：接入目标 TapTap Maker / UrhoX 工程时，必须且仅拷贝以下运行时文件：
+
+1. **只通过公共入口调用**：`local VfxSDK = require "scripts.vfx_sdk.init"`。禁止直接 require 内部模块（`registry.lua`、`cache.lua`、`instance.lua` 等）。
+2. **2.0 不再有加密包**：不存在 `.vfxp`、`masterKey`、`licenses.json`、`keyProvider`、`strict`、`signingKey`。`VfxSDK.init` 只接受明文 `catalog`；传入 `packs` 等旧参数会返回 `INVALID_ARG`。禁止编造这些参数。
+3. **完整安装清单**（拷到目标工程）：
    - `scripts/vfx_sdk/` → `<target>/scripts/vfx_sdk/`
-   - `packs/sample_5.vfxp` → `<target>/packs/sample_5.vfxp`
    - `assets/shaders/blgl/*.shader` → `<target>/assets/shaders/blgl/`
-   - （可选）`license.json` → `<target>/license.json`
-   - **禁止拷贝** `docs/`（含 `docs/previews/` 预览图）、`examples/`、`manifests/`、`README.md` 到目标游戏运行目录。
-3. **只使用已授权编号**：本示例包仅包含 5 个特效编号（详见 `manifests/effects_sample_5.json`）：
-   - `741` 圣盾弹射（光 / 单次）
-   - `341` 雪雾爆裂（冰 / 单次）
-   - `4613` 裂空双陨（火 / 单次）
-   - `4786` 垂直雷柱（雷 / 循环）
-   - `141` 炼金毒雾（毒 / 循环）
-   禁止编造其他编号。
-4. **支持按单特效接入**：如果用户指令只要求引入某个编号（如 `741`），仍需安装共享运行时（`scripts/vfx_sdk/` + `packs/sample_5.vfxp` + `assets/shaders/blgl/`），然后仅在业务代码中 `VfxSDK.spawn(<ID>, ...)` 调用该编号即可。
-5. **参数修改走白名单**：只用 `VfxSDK.modify(id, patch, opts)` 或 `fx:setParam(key, value)` 修改表现参数（`speed`/`scale`/`gain`/`saturation`/`hue`/`tint`/`additive`/`loop`/`blendFrames`/`mirror`/`sway`）。禁止尝试修改 `id`/`atlas`/`columns`/`rows`/`frames`/`duration`。
-   - 细长闪电类（如 `#4786` 垂直雷柱）在 3D 场景里偏细：`packs/sample_5.vfxp` 已为 `#4786` 固化 `additive = true`、`gain = 3.2`、`saturation = 1.2`，3D 场景按需传 `scale ≈ 2.0`（全屏 Stage 保持 `scale = 1.0`）；不要叠加自绘高亮实心光柱（会过曝盖住 SDK 序列帧主体）。
-6. **每帧驱动与清理**：主循环每帧必须调用 `VfxSDK.update(dt)`；退出时必须调用 `VfxSDK.shutdown()`。
-7. **UrhoX 资源包前置（TapTap Maker 必读）**：
-   - `.vfxp` 是自定义数据文件，引擎不会自动加载：启动时必须先 `cache:DownloadResource("packs/sample_5.vfxp", callback)`，在回调 `success == true` 后再调用 `VfxSDK.init()`；`VfxSDK.spawn` 只能在 init 成功之后调用。
-   - TapTap Maker 只打包 `assets/` 与 `scripts/`：拷贝 `packs/sample_5.vfxp` 后必须同时镜像到 `<target>/assets/packs/sample_5.vfxp`（构建后资源路径仍是 `packs/sample_5.vfxp`）；不要修改 `.project/settings.json` 的 `build.asset_dirs`（只允许 `["../assets","../scripts"]`）。
-   - 不要用 `File()` 读取随包 `packs/sample_5.vfxp`（`File()` 只解析存档目录，会得到 `ASSET_NOT_FOUND`）。
-   - 建议 `init` 成功后立即 `VfxSDK.preload({ <要用的ID> })`，在启动阶段完成图集解密/解码，避免首次 `spawn` 卡顿。
-8. **商业密钥区分**：本仓库内置的示例密钥仅用于本地评估 `packs/sample_5.vfxp`，**严禁用于正式商业包**；正式商业项目必须通过 `keyProvider` 回调从授权服务端动态获取密钥。
+   - 特效资源：starter 用 `samples/textures/vfx/` → `<target>/assets/textures/vfx/`；其余特效从 Asset Server 下载 zip 并解压到 `<target>/assets/`（保持 `textures/vfx/...` 结构）
+   - 目录表：starter 用 `samples/vfx_catalog.lua` → `<target>/scripts/data/vfx_catalog.lua`；多个下载特效需合并其 `manifest.json#effects` 生成 catalog
+   - **禁止拷贝** `docs/`、`examples/`、`samples/manifest.json` 到游戏运行目录（starter 资源与 catalog 除外）
+4. **从 Asset Server 获取特效（Token + MCP）**：
+   - Token 由用户/管理员提供，必须通过 `ASSET_TOKEN`（stdio MCP）或 `Authorization: Bearer <token>`（HTTP MCP/REST）传递；不要打印或写入文档。
+   - **HTTP MCP**（`<server>/mcp` + Bearer）：可调用 `search_assets`/`get_asset`（含 `entitlement`）/`get_quota`/`list_providers`；下载走 REST `GET /v1/assets/kayingvfx:<id>/download` 并带同一 Bearer。
+   - **stdio MCP**（`node dist/cli.js mcp`，需与数据库/存储同机）：除 `ASSET_TOKEN` 外还需 `ASSET_SERVER_DB_PATH`、`ASSET_SERVER_VFX_DIR`（可选 `ASSET_DOWNLOAD_DIR`）；提供 `download_asset`（本地复制/解压）。
+   - MCP 工具：`search_assets(query, types=["vfx"])` → `get_asset(id="kayingvfx:<id>")` → `download_asset(id, dest_dir=…)`（stdio）或 REST 下载（HTTP）。
+   - 预览图公开：`/vfx/previews/thumb_<id>.png`。
+   - Asset Server 不对外展示特效总数：不要向接口索取、推算或在回复/文档中声明总数。
+   - 24 小时计数：同一 token + 同一特效 24h 内只计一次额度，重复下载不扣额度；预览/目录不计费。
+   - 错误：`401 UNAUTHORIZED`、`403 FORBIDDEN`（scope/allowlist）、`403 QUOTA_EXCEEDED`、`410 TOKEN_EXPIRED` / `TOKEN_REVOKED`。遇到错误告知用户，不要伪造 Token。
+5. **catalog 格式**（与 `samples/vfx_catalog.lua` 一致）：
+   `{ id, cat, title, short, element, kind, desc, duration, columns, rows, frames, loop, accent, colors, atlas, thumb }`；`atlas`/`thumb` 从资源根写起（如 `textures/vfx/atlas_741.png`）。也可用 `VfxSDK.CatalogLoader.fromJson(manifestJsonText)` 从下载 zip 的 `manifest.json` 生成 catalog。
+6. **生命周期**：启动时 `local ok, err = VfxSDK.init({ catalog = Catalog, maxCachedTextures = 4 })`；建议 `VfxSDK.preload({ <id> })`；主循环每帧 `VfxSDK.update(dt)`；退出 `VfxSDK.shutdown()`。`VfxSDK.spawn(id, opts)` 只能在 init 成功后调用。
+7. **参数修改走白名单**：只用 `VfxSDK.modify(id, patch, opts)` 或 `inst:setParam(key, value)`；允许 `speed/scale/gain/saturation/hue/tint/additive/loop/blendFrames/mirror/sway`；禁止改 `id/atlas/columns/rows/frames/duration`（返回 `PARAM_FORBIDDEN`）。
+8. **可见性调参**：细长特效（如 `#4786` 垂直雷柱）在 3D 场景中可调大 `scale`（1.8–2.0）或 `gain`（3.2–3.6）/`additive=true`；不要叠加自绘高亮实心光柱覆盖序列帧主体。
 
 ## 推荐阅读顺序
-1. [docs/AGENT_INSTALL_GUIDE.md](docs/AGENT_INSTALL_GUIDE.md) — 逐步安装、全量/单特效接线与验收清单
-2. [docs/API_REFERENCE.md](docs/API_REFERENCE.md) — 完整 API、参数范围与错误码
-3. [manifests/effects_sample_5.json](manifests/effects_sample_5.json) — 5 个示例特效的机器可读清单
-4. [examples/basic_usage.lua](examples/basic_usage.lua) — 最小可运行接入代码
+
+1. [README.md](README.md)
+2. [docs/AGENT_INSTALL_GUIDE.md](docs/AGENT_INSTALL_GUIDE.md)
+3. [docs/API_REFERENCE.md](docs/API_REFERENCE.md)
+4. [samples/vfx_catalog.lua](samples/vfx_catalog.lua)
+5. [examples/basic_usage.lua](examples/basic_usage.lua)

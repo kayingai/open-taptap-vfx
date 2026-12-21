@@ -1,5 +1,5 @@
 -- scripts/vfx_sdk/cache.lua — Texture2D 引用计数 + LRU 淘汰缓存
--- 支持注入自定义 loader(meta) -> Texture2D, cacheKey（供 Phase 3 .vfxp 内存解密直载无缝接入）
+-- 支持注入自定义 loader(meta) -> Texture2D, cacheKey
 
 local Errors = require "scripts.vfx_sdk.errors"
 
