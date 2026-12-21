@@ -1,5 +1,5 @@
--- samples/vfx_catalog.lua — starter 明文特效目录（5 个示例，来自 taptap-vfx-show 导出的 vfx-dist manifest）
--- 字段与 VfxSDK 2.x catalog 一致；资源位于 samples/textures/vfx/（复制到目标工程 assets/textures/vfx/）。
+-- samples/vfx_catalog.lua — starter 示例特效目录（来自 taptap-vfx-show 导出的 vfx-dist manifest）
+-- 字段与 VfxSDK catalog 一致；资源位于 samples/textures/vfx/（复制到目标工程 assets/textures/vfx/）。
 
 return {
 	{

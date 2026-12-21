@@ -1,4 +1,4 @@
--- scripts/vfx_sdk/init.lua — SuperVfxSDK 2.x 对外门面（唯一公共入口，明文 catalog 模式）
+-- scripts/vfx_sdk/init.lua — SuperVfxSDK 0.2.x 对外门面（唯一公共入口，明文 catalog 模式）
 -- 依赖隔离：scripts/vfx_sdk/* 禁止 require 宿主项目的 scripts/data、scripts/systems、scripts/ui。
 
 local Version = require "scripts.vfx_sdk.version"

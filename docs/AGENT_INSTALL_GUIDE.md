@@ -1,6 +1,6 @@
-# AI Agent 安装与接入指南（SuperVfxSDK 0.2.0 / 明文 catalog）
+# 安装与接入指南（SuperVfxSDK 0.2.0 / 明文 catalog）
 
-目标：在任意 UrhoX Lua / TapTap Maker 工程中安装 SuperVfxSDK 0.2.0，并通过 Asset Server 的 Token 下载明文特效、完成初始化与验收。
+本指南介绍在 UrhoX Lua / TapTap Maker 工程中安装 SuperVfxSDK 0.2.0，并通过 Asset Server 的 Token 获取明文特效、完成初始化与验收。
 
 ---
 
@@ -21,7 +21,7 @@
 
 ## Step 2：获取特效资源（Asset Server MCP + Token）
 
-完整特效库由 **kaying-asset-server** 提供，目录/预览公开（不对外展示特效总数），zip 下载需 Bearer Token。
+完整特效库由 **kaying-asset-server** 提供（目录与预览图可直接浏览），zip 下载需 Bearer Token。
 
 - 配置 MCP：
   - **HTTP（推荐，远程 Agent）**：`<ASSET_SERVER_URL>/mcp`，请求头 `Authorization: Bearer <token>`；支持 `search_assets`/`get_asset`/`get_quota`/`list_providers`，下载用同一 token 调 REST `/v1/assets/kayingvfx%3A<id>/download`
@@ -36,7 +36,7 @@
     -o vfx_741.zip "<ASSET_SERVER_URL>/v1/assets/kayingvfx%3A741/download"
   unzip -o vfx_741.zip -d <TARGET>/assets
   ```
-- 计数规则：同一 token + 同一特效 24 小时滚动窗口内只计一次额度；窗口内重复下载仍成功但不扣额度。错误码：`401 UNAUTHORIZED`、`403 FORBIDDEN`、`403 QUOTA_EXCEEDED`、`410 TOKEN_EXPIRED` / `TOKEN_REVOKED`。遇到错误请告知用户，不要尝试绕过。
+- 计数规则：同一 token + 同一特效 24 小时滚动窗口内只计一次额度；窗口内重复下载仍成功但不扣额度。错误码：`401 UNAUTHORIZED`、`403 FORBIDDEN`、`403 QUOTA_EXCEEDED`、`410 TOKEN_EXPIRED` / `TOKEN_REVOKED`。
 - 若下载了多个特效，需要生成多特效 catalog：合并各 zip 内 `manifest.json` 的 `effects` 数组；或运行时用 `VfxSDK.CatalogLoader` 解析汇总后的 manifest。
 
 ---
@@ -155,7 +155,7 @@ end
 
 ---
 
-## Step 7：验收清单（Agent 完成后逐项自检）
+## Step 7：验收清单
 
 - [ ] `scripts/vfx_sdk/`、`assets/shaders/blgl/*.shader`、`assets/textures/vfx/atlas_<id>.png/.xml` 已到位；`scripts/data/vfx_catalog.lua` 存在且条目 `atlas`/`thumb` 路径可达。
 - [ ] 代码中没有直接 require 内部子模块（`registry`/`cache`/`instance`/`params` 等），只 require `scripts.vfx_sdk.init`。
