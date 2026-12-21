@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 — 明文 catalog + Token 分发
+## 0.2.0 — 明文 catalog + Token 分发
 
 ### Breaking changes
 

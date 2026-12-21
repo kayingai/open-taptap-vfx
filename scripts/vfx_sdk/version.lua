@@ -3,10 +3,10 @@
 
 local Version = {
 	name = "SuperVfxSDK",
-	major = 2,
-	minor = 0,
+	major = 0,
+	minor = 2,
 	patch = 0,
-	string = "2.0.0",
+	string = "0.2.0",
 }
 
 return Version

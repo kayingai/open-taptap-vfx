@@ -1,12 +1,12 @@
 # open-taptap-vfx
 
-**SuperVfxSDK 2.0** 对外分发包：面向 **TapTap Maker / UrhoX** 的明文 Flipbook 特效 SDK、运行时着色器、starter 示例与 **AI Agent 接入指南**。
+**SuperVfxSDK 0.2.0** 对外分发包：面向 **TapTap Maker / UrhoX** 的明文 Flipbook 特效 SDK、运行时着色器、starter 示例与 **AI Agent 接入指南**。
 
-> **2.0 变更**：移除 `.vfxp` 加密包、`masterKey`、`license.json` 与 HMAC 校验；特效以明文图集 + manifest 分发，下载授权统一由 Asset Server 的 Bearer Token 完成。旧版加密示例见 `v1.x` 标签/分支。
+> **0.2.0 变更**：移除 `.vfxp` 加密包、`masterKey`、`license.json` 与 HMAC 校验；特效以明文图集 + manifest 分发，下载授权统一由 Asset Server 的 Bearer Token 完成。旧版加密示例见 `v1.x` 标签/分支。
 
 ## 包含内容
 
-- **SDK**：`scripts/vfx_sdk/`（版本 `2.0.0`，公共入口 `require "scripts.vfx_sdk.init"`，纯明文 `catalog` 模式）
+- **SDK**：`scripts/vfx_sdk/`（版本 `0.2.0`，公共入口 `require "scripts.vfx_sdk.init"`，纯明文 `catalog` 模式）
 - **运行时着色器**：`assets/shaders/blgl/`（`vfx_flipbook.shader`、`vfx_flipbook_add.shader`、`vfx_backdrop.shader`）
 - **明文 Starter**：`samples/`（5 个示例特效：`741` 圣盾弹射、`341` 雪雾爆裂、`4613` 裂空双陨、`4786` 垂直雷柱、`141` 炼金毒雾；含 `manifest.json`、`vfx_catalog.lua`、`textures/vfx/*.png|xml`、`thumbs/`）
 - **文档**：`AGENTS.md`（AI Agent 入口）、`docs/AGENT_INSTALL_GUIDE.md`、`docs/API_REFERENCE.md`
@@ -68,7 +68,7 @@ end
 ## 一键复制给 AI Agent（由 Agent 通过 Asset Server MCP 接入）
 
 ```text
-请把 SuperVfxSDK 2.0 明文特效接入当前 TapTap Maker / UrhoX 项目：
+请把 SuperVfxSDK 0.2.0 明文特效接入当前 TapTap Maker / UrhoX 项目：
 1. 读取仓库 AGENTS.md 和 docs/AGENT_INSTALL_GUIDE.md，严格按步骤执行。
 2. 通过已配置的 Asset Server MCP（token 已配置在 ASSET_TOKEN 或 MCP 请求头）：
    - search_assets(types=["vfx"], query="目标特效名") 找到 kayingvfx:<id>
@@ -98,7 +98,7 @@ end
 open-taptap-vfx/
   AGENTS.md                      # AI Agent 使用指令（v2）
   README.md
-  scripts/vfx_sdk/               # SuperVfxSDK 2.0（明文 catalog）
+  scripts/vfx_sdk/               # SuperVfxSDK 0.2.0（明文 catalog）
     init.lua                     # 唯一公共入口
     catalog_loader.lua           # manifest JSON/table -> catalog
     registry.lua / params.lua / cache.lua / instance.lua / stage.lua / shader_provider.lua / errors.lua / version.lua
@@ -118,5 +118,5 @@ open-taptap-vfx/
 
 ## 版本与支持
 
-- 版本 `2.0.0`，目录协议 `vfx-manifest/v1`；`1.x`（加密 `.vfxp`）分支冻结，不再更新。
+- 版本 `0.2.0`，目录协议 `vfx-manifest/v1`；`1.x`（加密 `.vfxp`）分支冻结，不再更新。
 - 更多特效、商业授权与 Token 签发请联系发行方 / Asset Server 管理员。

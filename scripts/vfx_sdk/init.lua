@@ -28,11 +28,11 @@ local activeInstances_ = {}
 --   shaders = table|nil,
 --   textureLoader = function(meta) -> Texture2D, key,
 -- }
--- 注意：2.0 起不再支持加密 .vfxp / masterKey / license / keyProvider。
+-- 注意：0.2.0 起不再支持加密 .vfxp / masterKey / license / keyProvider。
 function VfxSDK.init(opts)
 	opts = opts or {}
 	if opts.packs ~= nil or opts.masterKey ~= nil or opts.keyProvider ~= nil or opts.license ~= nil then
-		return false, Errors.make(Errors.INVALID_ARG, "encrypted packs were removed in SuperVfxSDK 2.0; pass opts.catalog instead")
+		return false, Errors.make(Errors.INVALID_ARG, "encrypted packs were removed in SuperVfxSDK 0.2.0; pass opts.catalog instead")
 	end
 
 	ShaderProvider.configure(opts.shaders)

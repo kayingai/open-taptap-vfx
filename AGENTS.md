@@ -1,11 +1,11 @@
-# open-taptap-vfx — AI Agent 使用指令（SuperVfxSDK 2.0）
+# open-taptap-vfx — AI Agent 使用指令（SuperVfxSDK 0.2.0）
 
-本仓库是 **SuperVfxSDK 2.0** 对外分发包：明文 Flipbook 特效 SDK、3 个运行时着色器、5 个 starter 明文特效、示例与接入文档。远端仓库：`https://github.com/kayingai/open-taptap-vfx`
+本仓库是 **SuperVfxSDK 0.2.0** 对外分发包：明文 Flipbook 特效 SDK、3 个运行时着色器、5 个 starter 明文特效、示例与接入文档。远端仓库：`https://github.com/kayingai/open-taptap-vfx`
 
 ## 核心规则（AI Agent 必读）
 
 1. **只通过公共入口调用**：`local VfxSDK = require "scripts.vfx_sdk.init"`。禁止直接 require 内部模块（`registry.lua`、`cache.lua`、`instance.lua` 等）。
-2. **2.0 不再有加密包**：不存在 `.vfxp`、`masterKey`、`licenses.json`、`keyProvider`、`strict`、`signingKey`。`VfxSDK.init` 只接受明文 `catalog`；传入 `packs` 等旧参数会返回 `INVALID_ARG`。禁止编造这些参数。
+2. **0.2.0 不再有加密包**：不存在 `.vfxp`、`masterKey`、`licenses.json`、`keyProvider`、`strict`、`signingKey`。`VfxSDK.init` 只接受明文 `catalog`；传入 `packs` 等旧参数会返回 `INVALID_ARG`。禁止编造这些参数。
 3. **完整安装清单**（拷到目标工程）：
    - `scripts/vfx_sdk/` → `<target>/scripts/vfx_sdk/`
    - `assets/shaders/blgl/*.shader` → `<target>/assets/shaders/blgl/`

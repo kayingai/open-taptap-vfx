@@ -1,6 +1,6 @@
-# AI Agent 安装与接入指南（SuperVfxSDK 2.0 / 明文 catalog）
+# AI Agent 安装与接入指南（SuperVfxSDK 0.2.0 / 明文 catalog）
 
-目标：在任意 UrhoX Lua / TapTap Maker 工程中安装 SuperVfxSDK 2.0，并通过 Asset Server 的 Token 下载明文特效、完成初始化与验收。
+目标：在任意 UrhoX Lua / TapTap Maker 工程中安装 SuperVfxSDK 0.2.0，并通过 Asset Server 的 Token 下载明文特效、完成初始化与验收。
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 源路径（本仓库 / 下载物） | 目标路径 | 说明 |
 | --- | --- | --- |
-| `scripts/vfx_sdk/` | `<TARGET>/scripts/vfx_sdk/` | SDK 2.0 运行时（明文模式，唯一公共入口 `scripts.vfx_sdk.init`） |
+| `scripts/vfx_sdk/` | `<TARGET>/scripts/vfx_sdk/` | SDK 0.2.0 运行时（明文模式，唯一公共入口 `scripts.vfx_sdk.init`） |
 | `assets/shaders/blgl/*.shader` | `<TARGET>/assets/shaders/blgl/` | Flipbook / 背景着色器（必须） |
 | `samples/textures/vfx/`（starter）或下载的 zip 解压结果 | `<TARGET>/assets/textures/vfx/` | 图集 `atlas_<id>.png/.xml` 与缩略图 `thumbs/thumb_<id>.png` |
 | `samples/vfx_catalog.lua`（starter）或合并后的 catalog | `<TARGET>/scripts/data/vfx_catalog.lua` | 供 `require "scripts.data.vfx_catalog"` 使用 |
@@ -51,7 +51,7 @@ local vfxReady = false
 
 function Start()
     local ok, err = VfxSDK.init({
-        catalog = Catalog,          -- 2.0 唯一资源入口；不能再传 packs/masterKey/license/keyProvider/strict
+        catalog = Catalog,          -- 0.2.0 唯一资源入口；不能再传 packs/masterKey/license/keyProvider/strict
         maxCachedTextures = 4,      -- 可选，LRU 纹理缓存数量
     })
     if not ok then

@@ -1,8 +1,8 @@
-# SuperVfxSDK API 参考（v2.0.0）
+# SuperVfxSDK API 参考（v0.2.0）
 
 公共入口：`local VfxSDK = require "scripts.vfx_sdk.init"`
 
-> **2.0 说明**：仅支持明文 `catalog` 模式；无加密包、无授权签名校验、无 `masterKey`/`keyProvider`。下载授权由 Asset Server 的 Bearer Token 在下载时完成。
+> **0.2.0 说明**：仅支持明文 `catalog` 模式；无加密包、无授权签名校验、无 `masterKey`/`keyProvider`。下载授权由 Asset Server 的 Bearer Token 在下载时完成。
 
 ## 一、初始化与生命周期
 

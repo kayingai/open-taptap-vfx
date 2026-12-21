@@ -1,6 +1,6 @@
 {
   "schema": "vfx-manifest/v1",
-  "packageVersion": "1.0.0",
+  "packageVersion": "0.2.0",
   "generatedAt": "2026-12-21T04:35:15.565Z",
   "effects": [
     {
