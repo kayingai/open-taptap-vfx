@@ -21,17 +21,23 @@
    - samples/textures/vfx/ → <项目>/assets/textures/vfx/
    - samples/vfx_catalog.lua → <项目>/scripts/data/vfx_catalog.lua
 
-2. 如需更多特效，通过 Asset Server 获取单个特效 zip（预览图无需鉴权）：
-   - 服务地址：https://api.mini.kayingai.com/asset-server
-   - HTTP MCP：https://api.mini.kayingai.com/asset-server/mcp（请求头 Authorization: Bearer <token>），可调用 search_assets(query, types=["vfx"])、get_asset(id) 查询 kayingvfx:<id> 的元数据与权限
+2. Token 获取与本地保存（按 IP 自动分配）：
+   - Asset Server：https://api.mini.kayingai.com/asset-server；HTTP MCP：https://api.mini.kayingai.com/asset-server/mcp
+   - 先检查本地保存的 Token 文件（例如 ~/.kaying-vfx/token.json，包含 token 与 expiresAt）；存在且未过期时直接作为 Authorization: Bearer <token> 使用。
+   - 若本地没有 Token，或请求返回 401/410（无 Token / Token 过期 / 被吊销），或 MCP 响应中包含 tokenHint：
+     - 调用 HTTP MCP 工具 get_vfx_token（等价 REST：POST https://api.mini.kayingai.com/asset-server/v1/vfx/token/auto），响应返回 token、tokenId、expiresAt、quotaTotal、quotaUsed、remaining、tokenPageUrl、hint；
+     - 立即用系统浏览器打开 tokenPageUrl（素材库页面 · Token 管理），页面会显示该 Token；点击「复制 Token」并按提示妥善保存；
+     - 将 token 与 expiresAt 保存到本地文件（例如 ~/.kaying-vfx/token.json），下次自动读取复用；Token 过期或失效时重复本步骤获取新 Token 并覆盖保存。
+
+3. 搜索与下载所需特效（预览图无需鉴权）：
+   - HTTP MCP：调用 search_assets(query="…", types=["vfx"]) 找到 kayingvfx:<id>，get_asset(id) 查看元数据与 entitlement
    - HTTP 下载：curl -H "Authorization: Bearer <token>" -o vfx_<id>.zip "https://api.mini.kayingai.com/asset-server/v1/assets/kayingvfx%3A<id>/download"
    - 解压到 <项目>/assets/，得到 manifest.json 与 textures/vfx/atlas_<id>.png/.xml、textures/vfx/thumbs/thumb_<id>.png
-   - Token 从用户处获取或使用已配置的环境变量 ASSET_TOKEN / MCP 鉴权；如暂无 Token，可先使用 starter 示例完成接入
    - 将下载 zip 中 manifest.json 的 effects 条目合并进 scripts/data/vfx_catalog.lua（或在运行时用 VfxSDK.CatalogLoader.fromJson 生成 catalog）
 
-3. catalog 条目字段与 samples/vfx_catalog.lua 一致：id, cat, title, short, element, kind, desc, duration, columns, rows, frames, loop, accent, colors, atlas, thumb；atlas/thumb 从 <项目>/assets/ 根写起（例如 textures/vfx/atlas_741.png）。
+4. catalog 条目字段与 samples/vfx_catalog.lua 一致：id, cat, title, short, element, kind, desc, duration, columns, rows, frames, loop, accent, colors, atlas, thumb；atlas/thumb 从 <项目>/assets/ 根写起（例如 textures/vfx/atlas_741.png）。
 
-4. 业务代码接入（只通过 require "scripts.vfx_sdk.init" 调用，不要 require 内部模块）：
+5. 业务代码接入（只通过 require "scripts.vfx_sdk.init" 调用，不要 require 内部模块）：
    - 启动：local VfxSDK = require "scripts.vfx_sdk.init"; local Catalog = require "scripts.data.vfx_catalog"; local ok, err = VfxSDK.init({ catalog = Catalog, maxCachedTextures = 4 }); 建议随后调用 VfxSDK.preload({ <目标ID> })
    - 每帧：VfxSDK.update(dt)
    - 退出：VfxSDK.shutdown()
@@ -40,7 +46,7 @@
    - 0.2.0 只接受明文 catalog，禁止传入 packs/masterKey/license/keyProvider/strict/signingKey 等 1.x 参数
    - 保持 TapTap Maker 的 .project/settings.json 中 build.asset_dirs 为 ["../assets","../scripts"]
 
-5. 完成标准：scripts/vfx_sdk/、assets/shaders/blgl/*.shader、assets/textures/vfx/、scripts/data/vfx_catalog.lua 均已就位；VfxSDK.init 返回 true；VfxSDK.getMeta(<目标ID>) 可读；触发位置调用 VfxSDK.spawn 可播放。完成后汇报修改/新增的文件路径与播放调用位置。
+6. 完成标准：scripts/vfx_sdk/、assets/shaders/blgl/*.shader、assets/textures/vfx/、scripts/data/vfx_catalog.lua 均已就位；VfxSDK.init 返回 true；VfxSDK.getMeta(<目标ID>) 可读；触发位置调用 VfxSDK.spawn 可播放。完成后汇报修改/新增的文件路径与播放调用位置。
 
 现在需要的素材编号为 4786。
 ```

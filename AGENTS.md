@@ -13,8 +13,9 @@
    - catalog：starter 用 `samples/vfx_catalog.lua` → `<target>/scripts/data/vfx_catalog.lua`；多个下载特效合并各 zip 内 `manifest.json` 的 `effects` 生成 catalog
    - `docs/`、`examples/`、`samples/manifest.json` 不需要拷到游戏运行目录
 4. **从 Asset Server 获取特效（Token + MCP）**：
-   - Token 由用户或管理员提供，通过 `ASSET_TOKEN`（stdio MCP）或 `Authorization: Bearer <token>`（HTTP MCP/REST）传递，不要打印或写入文档。
-   - **HTTP MCP**（`<server>/mcp` + Bearer）：`search_assets` / `get_asset`（含 `entitlement`）/ `get_quota` / `list_providers`；下载走 REST `GET /v1/assets/kayingvfx:<id>/download`（带同一 Bearer）。
+   - 优先读取本地保存的 Token（例如 `~/.kaying-vfx/token.json`，含 `token` 与 `expiresAt`）；有效时作为 `Authorization: Bearer <token>` 使用。
+   - 无 Token 或 Token 过期/被吊销（401/410，或工具响应含 `tokenHint`）时：调用 HTTP MCP 工具 `get_vfx_token`（或 REST `POST /v1/vfx/token/auto`），服务端按客户端 IP 分配有限额度与有效期的 Token，返回 `token`、`expiresAt`、`tokenPageUrl`、`hint`；立即用系统浏览器打开 `tokenPageUrl`（素材库页面 · Token 管理），让用户点击复制并保存；把 token 与 expiresAt 保存到本地文件，下次自动复用，过期时按同样流程换发。
+   - **HTTP MCP**（`<server>/mcp` + Bearer）：`search_assets` / `get_asset`（含 `entitlement`，无有效 Token 时含 `tokenHint`）/ `get_quota` / `list_providers` / `get_vfx_token`；下载走 REST `GET /v1/assets/kayingvfx:<id>/download`（带同一 Bearer）。
    - **stdio MCP**（`node dist/cli.js mcp`，需与数据库/存储同机）：除 `ASSET_TOKEN` 外还需 `ASSET_SERVER_DB_PATH`、`ASSET_SERVER_VFX_DIR`（可选 `ASSET_DOWNLOAD_DIR`）；提供 `download_asset`（本地复制/解压）。
    - 常用调用：`search_assets(query="…", types=["vfx"])` → `get_asset(id="kayingvfx:<id>")` → `download_asset(id, dest_dir=…)`（stdio）或 REST 下载（HTTP）。
    - 预览图：`/vfx/previews/thumb_<id>.png`。

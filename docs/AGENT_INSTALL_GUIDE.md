@@ -24,15 +24,20 @@
 完整特效库由 **kaying-asset-server** 提供（目录与预览图可直接浏览），zip 下载需 Bearer Token。
 
 - 配置 MCP：
-  - **HTTP（推荐，远程 Agent）**：`<ASSET_SERVER_URL>/mcp`，请求头 `Authorization: Bearer <token>`；支持 `search_assets`/`get_asset`/`get_quota`/`list_providers`，下载用同一 token 调 REST `/v1/assets/kayingvfx%3A<id>/download`
+  - **HTTP（推荐，远程 Agent）**：`<ASSET_SERVER_URL>/mcp`；支持 `search_assets` / `get_asset` / `get_quota` / `list_providers` / `get_vfx_token`，下载用 token 调 REST `/v1/assets/kayingvfx%3A<id>/download`
   - **stdio（与 Asset Server 同机或可访问其 DB/存储目录）**：`node /path/to/kaying-asset-server/dist/cli.js mcp`，环境变量 `ASSET_TOKEN=<token>`、`ASSET_SERVER_DB_PATH=<sqlite>`、`ASSET_SERVER_VFX_DIR=<vfx-dist>`（可选 `ASSET_DOWNLOAD_DIR=<TARGET>/assets`）；提供 `download_asset`
+- Token 获取与本地保存：
+  - 先读取本地保存的 Token（例如 `~/.kaying-vfx/token.json`，包含 `token` 与 `expiresAt`），有效时直接使用 `Authorization: Bearer <token>`。
+  - 无 Token 或 Token 过期/失效时：调用 `get_vfx_token`（或 REST `POST <ASSET_SERVER_URL>/v1/vfx/token/auto`），服务端按客户端 IP 自动分配有限额度与有效期的 Token，返回 `token`、`tokenId`、`expiresAt`、`quotaTotal/quotaUsed/remaining`、`tokenPageUrl`、`hint`。
+  - 收到后立即用系统浏览器打开 `tokenPageUrl`（素材库页面 · Token 管理），页面展示 Token 与「复制 Token」按钮；点击复制并按提示妥善保存；将 token 与 expiresAt 保存到本地文件，后续自动复用；过期/失效时重新执行本步骤并覆盖保存。
+  - HTTP 下载若使用缺失/过期的 Token，返回的 401/410 JSON 也会附带新的 `token`、`tokenPageUrl`、`hint`，可据此完成同样的浏览器保存流程。
 - 调用流程（示例）：
   1. `search_assets(query="圣盾弹射", types=["vfx"])` → 找到 `kayingvfx:741`（预览图 URL 公开）
-  2. `get_asset(id="kayingvfx:741")` → 确认元数据（duration/columns/rows/frames/loop）与 `entitlement`
-  3. stdio：`download_asset(id="kayingvfx:741", dest_dir="<TARGET>/assets")` → 下载并解压单特效 zip（含 `manifest.json` + `textures/vfx/atlas_741.png/.xml` + `thumbs/thumb_741.png`）；HTTP：用 curl 调 REST 下载并解压
-- HTTP 备选：
+  2. `get_asset(id="kayingvfx:741")` → 确认元数据（duration/columns/rows/frames/loop）与 `entitlement`；无有效 Token 时响应含 `tokenHint`
+  3. stdio：`download_asset(id="kayingvfx:741", dest_dir="<TARGET>/assets")`；HTTP：`curl -H "Authorization: Bearer <token>" ...` 下载并解压单特效 zip（含 `manifest.json` + `textures/vfx/atlas_741.png/.xml` + `thumbs/thumb_741.png`）
+- HTTP 下载示例：
   ```bash
-  curl -fL -H "Authorization: Bearer $ASSET_TOKEN" \
+  curl -fL -H "Authorization: Bearer $TOKEN" \
     -o vfx_741.zip "<ASSET_SERVER_URL>/v1/assets/kayingvfx%3A741/download"
   unzip -o vfx_741.zip -d <TARGET>/assets
   ```
